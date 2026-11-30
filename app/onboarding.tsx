@@ -893,7 +893,6 @@ function createStyles(colors: ThemeColors) {
     },
     brandSubtitle: {
       marginTop: spacing.sm,
-      letterSpacing: 2.4,
     },
     tagline: {
       maxWidth: 310,

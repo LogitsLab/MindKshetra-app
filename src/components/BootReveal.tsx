@@ -192,8 +192,10 @@ const styles = StyleSheet.create({
     textAlign: "center",
   },
   brandCredit: {
-    letterSpacing: 1.6,
-    textTransform: "uppercase",
+    fontFamily: "Sora_600SemiBold",
+    fontSize: 13,
+    lineHeight: 18,
+    color: "rgba(244, 240, 230, 0.78)",
     textAlign: "center",
   },
 });

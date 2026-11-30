@@ -23,6 +23,8 @@ type Props = {
     dasha: string;
     planet: string;
     tobUnknown: string;
+    /** The tag on a chart cast for noon. */
+    approximate?: string;
     atAGlance: string;
   };
 };
@@ -41,9 +43,33 @@ export function ChartOverviewPanel({
     <View style={{ gap: spacing.sm }}>
       <Text variant="eyebrow">{labels.atAGlance}</Text>
       {tobUnknown ? (
-        <Text variant="muted" style={{ color: colors.brassSoft }}>
-          {labels.tobUnknown}
-        </Text>
+        <View
+          testID="chart-approximate"
+          style={{
+            flexDirection: "row",
+            gap: 10,
+            alignItems: "flex-start",
+            padding: 12,
+            borderRadius: 16,
+            backgroundColor: colors.raised,
+          }}
+        >
+          <View
+            style={{
+              paddingHorizontal: 8,
+              paddingVertical: 3,
+              borderRadius: 10,
+              backgroundColor: colors.brassTint,
+            }}
+          >
+            <Text style={{ fontFamily: "Sora_600SemiBold", fontSize: 13, lineHeight: 18, color: colors.brassSoft }}>
+              {labels.approximate ?? "Approximate"}
+            </Text>
+          </View>
+          <Text variant="muted" style={{ flex: 1 }}>
+            {labels.tobUnknown}
+          </Text>
+        </View>
       ) : null}
       {themeLine ? (
         <Text variant="soft" style={{ marginTop: spacing.xs }}>

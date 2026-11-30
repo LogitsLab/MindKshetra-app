@@ -216,6 +216,7 @@ export default function ExploreScreen() {
   return (
     <Screen testID="screen-explore">
       <ScreenHeader
+        you
         title={t("exploreTitle")}
         subtitle={t("explorePathLine")}
       />

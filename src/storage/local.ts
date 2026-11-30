@@ -80,12 +80,13 @@ export async function clearChatSessionId(): Promise<void> {
   await AsyncStorage.removeItem(KEYS.chatSession);
 }
 
-export async function getStoredTheme(): Promise<"dark" | "light" | null> {
+/** Settings → Appearance: "system" follows the phone (the default). */
+export async function getStoredTheme(): Promise<"dark" | "light" | "system" | null> {
   const v = await AsyncStorage.getItem(KEYS.theme);
-  return v === "light" || v === "dark" ? v : null;
+  return v === "light" || v === "dark" || v === "system" ? v : null;
 }
 
-export async function setStoredTheme(theme: "dark" | "light"): Promise<void> {
+export async function setStoredTheme(theme: "dark" | "light" | "system"): Promise<void> {
   await AsyncStorage.setItem(KEYS.theme, theme);
 }
 
@@ -480,7 +481,7 @@ export async function setMilestonesSeen(keys: string[]): Promise<void> {
   );
 }
 
-export type StoredPanchang = { date: string; payload: PanchangDay };
+export type StoredPanchang = { date: string; payload: PanchangDay; /** "lat,lng" of the Panchang city it was cast for. */ city?: string };
 
 /** Day-scoped cache of the daily panchang (offline fallback, like votdToday). */
 export async function getStoredPanchang(): Promise<StoredPanchang | null> {

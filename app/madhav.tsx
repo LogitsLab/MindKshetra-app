@@ -16,7 +16,7 @@ import {
   View,
 } from "react-native";
 import { LinearGradient } from "expo-linear-gradient";
-import { useRouter } from "expo-router";
+import { useLocalSearchParams, useRouter } from "expo-router";
 import Svg, { Path } from "react-native-svg";
 import { KeyboardProvider, KeyboardStickyView } from "react-native-keyboard-controller";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -48,7 +48,7 @@ import { TokenBuffer } from "@/utils/TokenBuffer";
 type ChatSessionSummary = {
   id: string;
   updated_at: string;
-  title?: string;
+  title?: string | null;
 };
 
 type UiMessage = ChatMessage & { id: string };
@@ -164,8 +164,14 @@ export default function MadhavScreen() {
   const [keyboardHeight, setKeyboardHeight] = useState(0);
   // Incognito: while on, nothing is written to storage or restored on reopen.
   // A ref mirrors it so async stream callbacks read the current value.
-  const [incognito, setIncognito] = useState(false);
-  const incognitoRef = useRef(false);
+  // Design v3: the Madhav tab and the Ask Madhav badge open this screen with
+  // ?mode=new (a fresh conversation), ?mode=incognito, or ?session=<id>.
+  const params = useLocalSearchParams<{ mode?: string; session?: string }>();
+  const openMode = typeof params.mode === "string" ? params.mode : undefined;
+  const openSession = typeof params.session === "string" ? params.session : undefined;
+  const startFresh = useRef(openMode === "new" || openMode === "incognito");
+  const [incognito, setIncognito] = useState(openMode === "incognito");
+  const incognitoRef = useRef(openMode === "incognito");
   useEffect(() => {
     incognitoRef.current = incognito;
   }, [incognito]);
@@ -386,8 +392,14 @@ export default function MadhavScreen() {
       // Never restore a prior conversation while incognito (this effect re-runs
       // when the greeting/language changes, so the guard is load-bearing).
       if (incognitoRef.current) return;
-      const id = await getChatSessionId();
+      if (startFresh.current && !openSession) {
+        // A new conversation: forget the last one's pointer, keep it in history.
+        void clearChatSessionId();
+        return;
+      }
+      const id = openSession ?? (await getChatSessionId());
       if (!id || !alive) return;
+      if (openSession) void setChatSessionId(openSession);
       setSessionId(id);
       try {
         const res = await chatApi.session(id);
@@ -1245,7 +1257,6 @@ const styles = StyleSheet.create({
   guideLabel: {
     marginTop: 2,
     fontSize: 9,
-    letterSpacing: 1.8,
   },
   close: {
     width: 38,

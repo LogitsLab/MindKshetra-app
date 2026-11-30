@@ -335,7 +335,11 @@ export function ChartDesk({
               sun: t("astroSun"),
               dasha: t("astroCurrentDasha"),
               planet: t("astroPlanet"),
-              tobUnknown: t("astroTobUnknown"),
+              tobUnknown:
+                lang === "hi"
+                  ? "जन्म समय पता नहीं, इसलिए कुंडली दोपहर 12:00 के लिए बनी है। लग्न और भाव अनुमानित हैं।"
+                  : "Cast for 12:00 PM (noon) because the birth time isn’t known. The ascendant and houses are approximate.",
+              approximate: lang === "hi" ? "अनुमानित" : "Approximate",
               atAGlance: t("astroAtAGlance"),
             }}
           />

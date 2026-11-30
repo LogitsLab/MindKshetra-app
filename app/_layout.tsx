@@ -20,7 +20,7 @@ import { AuthProvider } from "@/context/AuthContext";
 import { MadhavProvider } from "@/context/MadhavContext";
 import { warmAudioManifest } from "@/audio/manifest";
 import { BootReveal } from "@/components/BootReveal";
-import { MadhavFab } from "@/components/MadhavFab";
+import { AskMadhavBadge } from "@/components/AskMadhavBadge";
 import { HeaderBrandRight } from "@/components/ScreenHeader";
 import { OnboardingGate } from "@/components/OnboardingGate";
 import { useOnboarding } from "@/context/OnboardingContext";
@@ -73,7 +73,7 @@ function RootNavigator() {
         screenOptions={{
           headerStyle: { backgroundColor: colors.navBg },
           headerTintColor: colors.text,
-          headerTitleStyle: { fontFamily: "Sora_600SemiBold" },
+          headerTitleStyle: { fontFamily: "Sora_600SemiBold", fontSize: 16 },
           contentStyle: { backgroundColor: colors.void },
           headerShadowVisible: false,
           headerBackButtonDisplayMode: "minimal",
@@ -100,6 +100,8 @@ function RootNavigator() {
             animation: "slide_from_bottom",
           }}
         />
+        <Stack.Screen name="madhav-history" options={{ headerShown: false }} />
+        <Stack.Screen name="panchang-city" options={{ headerShown: false }} />
         <Stack.Screen name="sloka/[id]" options={{ title: "Verse" }} />
         <Stack.Screen name="verse-of-the-day" options={{ title: "Verse of the Day" }} />
         <Stack.Screen name="japa" options={{ headerShown: false }} />
@@ -178,7 +180,7 @@ function RootNavigator() {
         <Stack.Screen name="auth/callback" options={{ headerShown: false }} />
         <Stack.Screen name="privacy" options={{ title: "Privacy" }} />
       </Stack>
-      {!onOnboarding ? <MadhavFab /> : null}
+      {!onOnboarding ? <AskMadhavBadge /> : null}
     </>
   );
 }

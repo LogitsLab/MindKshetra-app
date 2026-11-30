@@ -565,11 +565,19 @@ export const progressApi = {
     }),
 };
 
+function coordQuery(at?: { lat: number; lng: number } | null): string {
+  if (!at) return "";
+  return `lat=${at.lat.toFixed(4)}&lng=${at.lng.toFixed(4)}`;
+}
+
 export const panchangApi = {
-  /** No args in v1 — the server defaults to the shared New Delhi reference sky. */
-  today: () => apiFetch<PanchangDay>("/api/panchang"),
-  /** Month calendar — `month` as YYYY-MM. Defaults to New Delhi sky. */
-  calendar: (month: string) =>
+  /** The person's Panchang city when chosen; the server defaults to New Delhi. */
+  today: (at?: { lat: number; lng: number } | null) => {
+    const q = coordQuery(at);
+    return apiFetch<PanchangDay>(`/api/panchang${q ? `?${q}` : ""}`);
+  },
+  /** Month calendar — `month` as YYYY-MM, for the same city as the day view. */
+  calendar: (month: string, at?: { lat: number; lng: number } | null) =>
     apiFetch<{
       month: string;
       ianaTz: string;
@@ -583,7 +591,9 @@ export const panchangApi = {
         isAmavasya?: boolean;
       }>;
       observances: Array<{ date: string; name: string; kind?: string }>;
-    }>(`/api/panchang/calendar?month=${encodeURIComponent(month)}`),
+    }>(
+      `/api/panchang/calendar?month=${encodeURIComponent(month)}${at ? `&${coordQuery(at)}` : ""}`
+    ),
 };
 
 export const profileApi = {
@@ -649,11 +659,37 @@ export const sadhanaApi = {
     ),
 };
 
+export type ChatSessionRow = {
+  id: string;
+  updated_at: string;
+  created_at?: string;
+  title?: string | null;
+  preview?: string | null;
+  message_count?: number;
+  first_cited_sloka_id?: number | null;
+  last_reply?: string | null;
+  first_cited_ref?: string | null;
+};
+
 export const chatApi = {
-  sessions: () =>
-    apiFetch<{ sessions: { id: string; updated_at: string; title?: string }[] }>(
-      "/api/chat/sessions"
+  sessions: (limit?: number) =>
+    apiFetch<{ sessions: ChatSessionRow[] }>(
+      `/api/chat/sessions${limit ? `?limit=${limit}` : ""}`
     ),
+  rename: (sessionId: string, title: string) =>
+    apiFetch<{ ok: boolean }>("/api/chat/sessions", {
+      method: "PATCH",
+      body: JSON.stringify({ sessionId, title }),
+    }),
+  remove: (sessionId: string) =>
+    apiFetch<{ ok: boolean }>(
+      `/api/chat/sessions?sessionId=${encodeURIComponent(sessionId)}`,
+      { method: "DELETE" }
+    ),
+  removeAll: () =>
+    apiFetch<{ ok: boolean; deleted: number }>("/api/chat/sessions?all=1", {
+      method: "DELETE",
+    }),
   session: (sessionId: string) =>
     apiFetch<{ messages: { role: string; content: string }[] }>(
       `/api/chat/sessions?sessionId=${sessionId}`
@@ -756,6 +792,19 @@ export const astrologyApi = {
   compute: (body: Record<string, unknown>) =>
     apiFetch<{ chart: Record<string, unknown>; chartSessionId?: string }>(
       "/api/astrology/compute",
+      { method: "POST", body: JSON.stringify(body) }
+    ),
+  /** Time zone (with historical changes) for typed coordinates and a date. */
+  resolveBirth: (body: {
+    dob: string;
+    tob: string | null;
+    tobUnknown: boolean;
+    lat: number;
+    lng: number;
+    placeLabel: string;
+  }) =>
+    apiFetch<{ ianaTz: string; utcOffsetMinutes: number; placeLabel: string; lat: number; lng: number }>(
+      "/api/astrology/resolve-birth",
       { method: "POST", body: JSON.stringify(body) }
     ),
   geocode: (q: string) =>

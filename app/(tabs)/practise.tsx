@@ -19,6 +19,7 @@ export default function PractiseTabScreen() {
   return (
     <Screen atmosphere="soft" padded testID="screen-practise">
       <ScreenHeader
+        you
         title={t("navPractise")}
         subtitle={t("homePracticePathsEyebrow")}
       />

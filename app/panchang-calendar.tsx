@@ -5,6 +5,7 @@ import { Text } from "@/components/Text";
 import { Panel } from "@/components/Panel";
 import { Rise } from "@/components/Rise";
 import { panchangApi } from "@/api/endpoints";
+import { isDefaultCity, usePanchangCity } from "@/hooks/usePanchangCity";
 import { useLanguage } from "@/context/LanguageContext";
 import { useTheme } from "@/context/ThemeContext";
 import { spacing } from "@/theme/tokens";
@@ -41,13 +42,14 @@ export default function PanchangCalendarScreen() {
     Array<{ date: string; name: string }>
   >([]);
 
+  const { city } = usePanchangCity();
   useEffect(() => {
     let alive = true;
     setLoading(true);
     setError(null);
     void (async () => {
       try {
-        const data = await panchangApi.calendar(month);
+        const data = await panchangApi.calendar(month, isDefaultCity(city) ? null : city);
         if (!alive) return;
         setDays(data.days ?? []);
         setObservances(
@@ -65,7 +67,7 @@ export default function PanchangCalendarScreen() {
     return () => {
       alive = false;
     };
-  }, [month]);
+  }, [month, city]);
 
   const weeks = useMemo(() => {
     const byWeek: typeof days[] = [];

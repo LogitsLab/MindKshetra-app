@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from "react";
 import {
   ActivityIndicator,
+  Alert,
   Linking,
   Pressable,
   ScrollView,
@@ -19,7 +20,10 @@ import { Panel } from "@/components/Panel";
 import { BrandMark } from "@/components/BrandMark";
 import { BRAND_CREDIT, BRAND_NAME, BrandNavLabel } from "@/components/BrandWordmark";
 import { PracticeMarks } from "@/components/PracticeMarks";
+import { Group, Row, SectionHeading, Segmented } from "@/components/ui";
+import { usePanchangCity } from "@/hooks/usePanchangCity";
 import {
+  chatApi,
   notificationPrefsApi,
   profileApi,
   userApi,
@@ -47,8 +51,10 @@ import { getAppVersionLabel } from "@/utils/appVersion";
 export default function AccountScreen() {
   const router = useRouter();
   const params = useLocalSearchParams<{ auth_error?: string }>();
-  const { colors, mode, toggle } = useTheme();
+  const { colors, preference, setPreference } = useTheme();
   const { lang, setLang, t } = useLanguage();
+  const { city: panchangCity } = usePanchangCity();
+  const panchangCityName = lang === "hi" ? panchangCity.nameHi ?? panchangCity.name : panchangCity.name;
   const { scale, setScale } = useTextScale();
   const {
     user,
@@ -1281,81 +1287,120 @@ export default function AccountScreen() {
 
         <Hairline style={{ marginVertical: spacing.lg }} />
 
-        <Text variant="eyebrow">
-          {lang === "hi" ? "दिखावट" : "Appearance"}
+        {/* Design v3 settings: Language, Appearance, Reading, Practice, Privacy. */}
+        <SectionHeading title={lang === "hi" ? "भाषा" : "Language"} />
+        <Segmented
+          options={[
+            { value: "en", label: "English" },
+            { value: "hi", label: "हिंदी" },
+          ]}
+          value={lang}
+          onChange={(v) => setLang(v as "en" | "hi")}
+        />
+        <Text variant="muted" style={{ marginTop: 10 }}>
+          {lang === "hi"
+            ? "सब कुछ दोनों भाषाओं में, साथ-साथ लिखा गया है। कुछ भी मशीन से अनुवादित नहीं है।"
+            : "Everything is written in both languages, side by side. Nothing is machine-translated."}
         </Text>
-        <View style={styles.row}>
-          <Pressable
-            testID="account-theme"
-            onPress={toggle}
-            style={[
-              styles.chip,
-              { borderColor: colors.line, backgroundColor: colors.surface },
-            ]}
-          >
-            <Text variant="muted">
-              {lang === "hi"
-                ? mode === "dark"
-                  ? "गहरा"
-                  : "हल्का"
-                : mode === "dark"
-                  ? "Dark"
-                  : "Light"}
-            </Text>
-          </Pressable>
-          <Pressable
-            testID="account-lang"
-            onPress={() => setLang(lang === "en" ? "hi" : "en")}
-            style={[
-              styles.chip,
-              { borderColor: colors.line, backgroundColor: colors.surface },
-            ]}
-          >
-            <Text variant="muted">
-              {lang === "en" ? "EN → हिं" : "हिं → EN"}
-            </Text>
-          </Pressable>
-        </View>
 
-        <Text variant="eyebrow" style={{ marginTop: spacing.lg }}>
-          {t("textSizeLabel")}
+        <SectionHeading title={lang === "hi" ? "रूप-रंग" : "Appearance"} />
+        <Segmented
+          options={[
+            { value: "system", label: lang === "hi" ? "सिस्टम" : "System" },
+            { value: "light", label: lang === "hi" ? "हल्का" : "Light" },
+            { value: "dark", label: lang === "hi" ? "गहरा" : "Dark" },
+          ]}
+          value={preference}
+          onChange={(v) => setPreference(v as "system" | "light" | "dark")}
+        />
+        <Text variant="muted" style={{ marginTop: 10 }} testID="account-theme">
+          {lang === "hi"
+            ? "सिस्टम आपके फ़ोन के अनुसार चलता है: फ़ोन ऐसा करे तो दिन में हल्का और रात में गहरा।"
+            : "System follows your phone, light by day and dark by night if your phone does."}
         </Text>
-        <Text variant="muted" style={{ marginTop: spacing.xs }}>
-          {t("textSizeBlurb")}
-        </Text>
-        <View style={styles.row}>
-          {(
+
+        <SectionHeading title={lang === "hi" ? "पढ़ना" : "Reading"} />
+        <Text variant="label">{t("textSizeLabel")}</Text>
+        <Segmented
+          style={{ marginTop: 8 }}
+          options={(
             [
               ["sm", t("textSizeSmall")],
               ["md", t("textSizeMedium")],
               ["lg", t("textSizeLarge")],
             ] as [TextScaleId, string][]
-          ).map(([id, label]) => {
-            const active = scale === id;
-            return (
-              <Pressable
-                key={id}
-                onPress={() => setScale(id)}
-                style={[
-                  styles.chip,
-                  {
-                    borderColor: active ? colors.brass : colors.line,
-                    backgroundColor: active
-                      ? "rgba(201,162,39,0.18)"
-                      : colors.surface,
-                  },
-                ]}
-              >
-                <Text
-                  variant="muted"
-                  style={{ color: active ? colors.brassSoft : colors.textMuted }}
-                >
-                  {label}
-                </Text>
-              </Pressable>
-            );
-          })}
-        </View>
+          ).map(([value, label]) => ({ value, label }))}
+          value={scale}
+          onChange={(v) => setScale(v as TextScaleId)}
+        />
+        <Text variant="muted" style={{ marginTop: 10 }}>
+          {t("textSizeBlurb")}
+        </Text>
+
+        <SectionHeading title={lang === "hi" ? "अभ्यास" : "Practice"} />
+        <Group>
+          <Row
+            icon="pin"
+            testID="account-panchang-city"
+            title={lang === "hi" ? "पंचांग शहर" : "Panchang city"}
+            value={panchangCityName}
+            onPress={() => router.push("/panchang-city")}
+          />
+          <Row
+            icon="pulse"
+            title={lang === "hi" ? "गति" : "Motion"}
+            subtitle={
+              lang === "hi"
+                ? "कम गति हर एनिमेशन बंद कर देती है"
+                : "Reduced motion turns every animation off"
+            }
+            value={lang === "hi" ? "फ़ोन के अनुसार" : "As your phone"}
+          />
+        </Group>
+
+        <SectionHeading title={lang === "hi" ? "निजता और डेटा" : "Privacy and data"} />
+        <Group>
+          <Row
+            icon="shield"
+            testID="account-privacy"
+            title={lang === "hi" ? "निजता, सीधे शब्दों में" : "Privacy, plainly"}
+            onPress={() => router.push("/privacy")}
+          />
+          {isSignedIn ? (
+            <Row
+              icon="trash"
+              danger
+              testID="account-delete-chats"
+              title={lang === "hi" ? "सारी बातचीत मिटाएँ" : "Delete all conversations"}
+              subtitle={
+                lang === "hi"
+                  ? "माधव के साथ आपकी हर बातचीत, स्थायी रूप से"
+                  : "Every conversation with Madhav, permanently"
+              }
+              onPress={() =>
+                Alert.alert(
+                  lang === "hi" ? "सारी बातचीत मिटाएँ?" : "Delete all conversations?",
+                  lang === "hi"
+                    ? "इन्हें वापस नहीं लाया जा सकता।"
+                    : "They can’t be brought back.",
+                  [
+                    { text: lang === "hi" ? "रहने दें" : "Keep them", style: "cancel" },
+                    {
+                      text: lang === "hi" ? "सब मिटाएँ" : "Delete all",
+                      style: "destructive",
+                      onPress: () => {
+                        void chatApi
+                          .removeAll()
+                          .then(() => setMessage(lang === "hi" ? "सारी बातचीत मिटा दी गई।" : "All conversations deleted."))
+                          .catch(() => setMessage(lang === "hi" ? "नहीं मिटा पाए। फिर कोशिश करें।" : "Couldn’t delete. Try again."));
+                      },
+                    },
+                  ]
+                )
+              }
+            />
+          ) : null}
+        </Group>
 
         <Panel style={{ marginTop: spacing.xl }}>
           <Text variant="title" style={{ fontSize: 18 }}>
@@ -1374,15 +1419,6 @@ export default function AccountScreen() {
           </View>
         </Panel>
 
-        <Pressable
-          testID="account-privacy"
-          onPress={() => router.push("/privacy")}
-          style={{ marginTop: spacing.xl }}
-        >
-          <Text variant="muted" style={{ textAlign: "center" }}>
-            {lang === "hi" ? "गोपनीयता नीति" : "Privacy policy"}
-          </Text>
-        </Pressable>
 
         <Text
           variant="muted"
