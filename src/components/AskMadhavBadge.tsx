@@ -79,7 +79,7 @@ export function AskMadhavBadge() {
   const insets = useSafeAreaInsets();
   const { colors, mode } = useTheme();
   const { lang } = useLanguage();
-  const { streaming, slokaId, badgeVerseId, askAboutVerse } = useMadhav();
+  const { streaming, slokaId, badgeVerseId, askAboutVerse, resetVerseToScreen } = useMadhav();
   // Today (a tab) marks its verse only while focused; a verse screen grounds
   // the chat itself. The focused tab's verse wins.
   const holdVerse = badgeVerseId ?? slokaId;
@@ -149,6 +149,8 @@ export function AskMadhavBadge() {
         }
         onPress={() => {
           void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+          // A new conversation keeps only the verse screen that is open now.
+          resetVerseToScreen();
           router.push("/madhav?mode=new");
         }}
         onLongPress={() => {

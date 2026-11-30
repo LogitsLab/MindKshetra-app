@@ -437,7 +437,9 @@ export default function MadhavScreen() {
     return () => {
       alive = false;
     };
-  }, [applySessionMessages]);
+    // openSession can latch on a later render (once the param arrives), so
+    // the restore re-runs then.
+  }, [applySessionMessages, openSession]);
 
   const sendMessage = useCallback(
     async (raw: string) => {
