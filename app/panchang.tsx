@@ -18,6 +18,8 @@ import { SpeakButton } from "@/components/SpeakButton";
 import { useLanguage } from "@/context/LanguageContext";
 import { useTheme } from "@/context/ThemeContext";
 import { usePanchang } from "@/hooks/usePanchang";
+import { usePanchangCity } from "@/hooks/usePanchangCity";
+import { Icon } from "@/components/Icon";
 import { useVotd } from "@/hooks/useVotd";
 import { loreForPanchang, pickBlurb } from "@/data/panchangLore";
 import { images } from "@/theme/assets";
@@ -89,6 +91,7 @@ export default function PanchangScreen() {
   const router = useRouter();
   const { colors } = useTheme();
   const { t, lang } = useLanguage();
+  const { city: panchangCity, isDefault } = usePanchangCity();
   const { panchang, loading, error, reload } = usePanchang();
   const { votd } = useVotd();
   const locale = lang === "hi" ? "hi-IN" : "en-IN";
@@ -149,9 +152,24 @@ export default function PanchangScreen() {
             title={formatDay(panchang.date, locale)}
             intro={panchang.vaar}
           />
-          <Text variant="muted" style={{ marginTop: spacing.sm }}>
-            {t("panchangLocationLine")}
-          </Text>
+          <Pressable
+            testID="panchang-change-city"
+            accessibilityRole="link"
+            onPress={() => router.push("/panchang-city")}
+            style={{ marginTop: spacing.sm, minHeight: 44, flexDirection: "row", alignItems: "center", gap: 8 }}
+          >
+            <Icon name="pin" size={16} color={colors.tealGlow} />
+            <Text variant="muted" style={{ flexShrink: 1 }}>
+              {lang === "hi" ? panchangCity.nameHi ?? panchangCity.name : panchangCity.name}
+              {isDefault
+                ? lang === "hi"
+                  ? " · डिफ़ॉल्ट आकाश"
+                  : " · the default sky"
+                : ""}
+              {" · "}
+            </Text>
+            <Text variant="link">{lang === "hi" ? "बदलें" : "Change"}</Text>
+          </Pressable>
         </Rise>
 
         {panchang.isEkadashi ? (

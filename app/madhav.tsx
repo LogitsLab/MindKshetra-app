@@ -16,7 +16,8 @@ import {
   View,
 } from "react-native";
 import { LinearGradient } from "expo-linear-gradient";
-import { useRouter } from "expo-router";
+import { useLocalSearchParams, useRouter } from "expo-router";
+import { clearSessionMark, isSessionMarked } from "@/state/sessionHandoff";
 import Svg, { Path } from "react-native-svg";
 import { KeyboardProvider, KeyboardStickyView } from "react-native-keyboard-controller";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -48,7 +49,7 @@ import { TokenBuffer } from "@/utils/TokenBuffer";
 type ChatSessionSummary = {
   id: string;
   updated_at: string;
-  title?: string;
+  title?: string | null;
 };
 
 type UiMessage = ChatMessage & { id: string };
@@ -164,8 +165,22 @@ export default function MadhavScreen() {
   const [keyboardHeight, setKeyboardHeight] = useState(0);
   // Incognito: while on, nothing is written to storage or restored on reopen.
   // A ref mirrors it so async stream callbacks read the current value.
-  const [incognito, setIncognito] = useState(false);
-  const incognitoRef = useRef(false);
+  // Design v3: the Madhav tab and the Ask Madhav badge open this screen with
+  // ?mode=new (a fresh conversation), ?mode=incognito, or ?session=<id>.
+  const params = useLocalSearchParams<{ mode?: string; session?: string }>();
+  const openMode = typeof params.mode === "string" ? params.mode : undefined;
+  // Only a conversation opened from the app's own lists is adopted; a
+  // ?session= from an outside link is ignored (see sessionHandoff).
+  const requestedSession = typeof params.session === "string" ? params.session : undefined;
+  const openSessionRef = useRef<string | undefined>(undefined);
+  if (requestedSession && openSessionRef.current === undefined && isSessionMarked(requestedSession)) {
+    openSessionRef.current = requestedSession;
+  }
+  const openSession = openSessionRef.current;
+  const freshCleared = useRef(false);
+  const startFresh = useRef(openMode === "new" || openMode === "incognito");
+  const [incognito, setIncognito] = useState(openMode === "incognito");
+  const incognitoRef = useRef(openMode === "incognito");
   useEffect(() => {
     incognitoRef.current = incognito;
   }, [incognito]);
@@ -386,8 +401,22 @@ export default function MadhavScreen() {
       // Never restore a prior conversation while incognito (this effect re-runs
       // when the greeting/language changes, so the guard is load-bearing).
       if (incognitoRef.current) return;
-      const id = await getChatSessionId();
+      if (startFresh.current && !openSession) {
+        // A new conversation: forget the last one's pointer once, on open.
+        // This effect re-runs when the greeting arrives; clearing again then
+        // could drop a session a send has just created.
+        if (!freshCleared.current) {
+          freshCleared.current = true;
+          void clearChatSessionId();
+        }
+        return;
+      }
+      const id = openSession ?? (await getChatSessionId());
       if (!id || !alive) return;
+      if (openSession) {
+        clearSessionMark(openSession);
+        void setChatSessionId(openSession);
+      }
       setSessionId(id);
       try {
         const res = await chatApi.session(id);
@@ -408,7 +437,9 @@ export default function MadhavScreen() {
     return () => {
       alive = false;
     };
-  }, [applySessionMessages]);
+    // openSession can latch on a later render (once the param arrives), so
+    // the restore re-runs then.
+  }, [applySessionMessages, openSession]);
 
   const sendMessage = useCallback(
     async (raw: string) => {
@@ -1245,7 +1276,6 @@ const styles = StyleSheet.create({
   guideLabel: {
     marginTop: 2,
     fontSize: 9,
-    letterSpacing: 1.8,
   },
   close: {
     width: 38,

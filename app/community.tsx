@@ -20,11 +20,8 @@ import {
 import { images } from "@/theme/assets";
 import { spacing } from "@/theme/tokens";
 
-const TELEGRAM = process.env.EXPO_PUBLIC_TELEGRAM_URL;
-
 type CommunityLinks = {
   whatsapp: string | null;
-  telegram: string | null;
   instagram: string | null;
   website: string | null;
 };
@@ -54,7 +51,6 @@ export default function CommunityScreen() {
         if (cancelled) return;
         setRemote({
           whatsapp: linkOrNull(data.whatsapp),
-          telegram: linkOrNull(data.telegram),
           instagram: linkOrNull(data.instagram),
           website: linkOrNull(data.website),
         });
@@ -71,7 +67,6 @@ export default function CommunityScreen() {
   }, []);
 
   const whatsapp = remote?.whatsapp ?? WHATSAPP_CHANNEL_FALLBACK;
-  const telegram = remote?.telegram ?? TELEGRAM ?? null;
   const instagram = remote?.instagram ?? INSTAGRAM_URL;
   const followRows = brandLinkRows({ whatsapp, instagram }).map((row) => ({
     ...row,
@@ -145,16 +140,7 @@ export default function CommunityScreen() {
               >
                 <Text color={colors.brassSoft}>Instagram</Text>
               </Pressable>
-              {telegram ? (
-                <Pressable
-                  accessibilityRole="link"
-                  accessibilityLabel={t("sanghaJoinTelegram")}
-                  onPress={() => void Linking.openURL(telegram)}
-                >
-                  <Text color={colors.brassSoft}>{t("sanghaJoinTelegram")}</Text>
-                </Pressable>
-              ) : null}
-              {linksReady && !whatsapp && !telegram ? (
+              {linksReady && !whatsapp ? (
                 <Text variant="muted">{t("sanghaChannelsSoon")}</Text>
               ) : null}
             </View>

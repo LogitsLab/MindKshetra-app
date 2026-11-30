@@ -6,8 +6,27 @@ import {
 } from "react-native";
 import { useTextScale } from "@/context/TextScaleContext";
 import { useTheme } from "@/context/ThemeContext";
+import { useLangOptional } from "@/context/LanguageContext";
+import { typeScale } from "@/theme/tokens";
 
-type Variant = "display" | "title" | "body" | "soft" | "muted" | "eyebrow" | "sanskrit";
+/**
+ * Design v3 type. Fraunces for display and headings, Sora for interface and
+ * reading, Noto Serif Devanagari for Sanskrit. Hindi gets taller line
+ * heights; Devanagari is never uppercased or letter-spaced. 13px is the floor.
+ */
+type Variant =
+  | "display"
+  | "title"
+  | "section"
+  | "head"
+  | "body"
+  | "soft"
+  | "muted"
+  | "label"
+  | "link"
+  | "eyebrow"
+  | "sanskrit"
+  | "sanskritHero";
 
 type Props = RNTextProps & {
   variant?: Variant;
@@ -17,7 +36,8 @@ type Props = RNTextProps & {
 export function Text({ variant = "body", color, style, ...rest }: Props) {
   const { mode, colors } = useTheme();
   const { multiplier } = useTextScale();
-  const styles = variantStyles(mode, colors, multiplier);
+  const lang = useLangOptional();
+  const styles = variantStyles(mode, colors, multiplier, lang === "hi");
   return (
     <RNText
       {...rest}
@@ -30,20 +50,19 @@ function scale(n: number, m: number) {
   return Math.round(n * m * 10) / 10;
 }
 
-// Colors are fully determined by theme mode, so (mode, multiplier) is a
-// complete cache key: 2 modes x 3 text scales = at most 6 sheets, instead of
-// a fresh StyleSheet.create per <Text> render.
+// (mode, multiplier, hindi) is a complete cache key: at most 12 sheets.
 const styleCache = new Map<string, ReturnType<typeof createVariantStyles>>();
 
 function variantStyles(
   mode: ReturnType<typeof useTheme>["mode"],
   colors: ReturnType<typeof useTheme>["colors"],
-  m: number
+  m: number,
+  hi: boolean
 ) {
-  const key = `${mode}:${m}`;
+  const key = `${mode}:${m}:${hi ? "hi" : "en"}`;
   let sheet = styleCache.get(key);
   if (!sheet) {
-    sheet = createVariantStyles(colors, m);
+    sheet = createVariantStyles(colors, m, hi);
     styleCache.set(key, sheet);
   }
   return sheet;
@@ -51,52 +70,82 @@ function variantStyles(
 
 function createVariantStyles(
   colors: ReturnType<typeof useTheme>["colors"],
-  m: number
+  m: number,
+  hi: boolean
 ) {
+  const lh = (k: keyof typeof typeScale) =>
+    scale(hi ? typeScale[k].hi : typeScale[k].line, m);
+  const fs = (k: keyof typeof typeScale) => scale(typeScale[k].size, m);
   return StyleSheet.create({
     base: { color: colors.text },
     display: {
       fontFamily: "Fraunces_600SemiBold",
-      fontSize: scale(28, m),
-      lineHeight: scale(34, m),
-      letterSpacing: -0.3,
+      fontSize: fs("display"),
+      lineHeight: lh("display"),
+      letterSpacing: hi ? 0 : -0.3,
     },
     title: {
       fontFamily: "Fraunces_600SemiBold",
-      fontSize: scale(22, m),
-      lineHeight: scale(28, m),
+      fontSize: fs("title"),
+      lineHeight: lh("title"),
+    },
+    section: {
+      fontFamily: "Fraunces_600SemiBold",
+      fontSize: fs("section"),
+      lineHeight: lh("section"),
+    },
+    head: {
+      fontFamily: "Sora_600SemiBold",
+      fontSize: fs("subtitle"),
+      lineHeight: lh("subtitle"),
     },
     body: {
       fontFamily: "Sora_400Regular",
-      fontSize: scale(16, m),
-      lineHeight: scale(24, m),
+      fontSize: fs("body"),
+      lineHeight: lh("body"),
     },
     soft: {
       fontFamily: "Sora_400Regular",
-      fontSize: scale(15, m),
-      lineHeight: scale(22, m),
+      fontSize: fs("soft"),
+      lineHeight: lh("soft"),
       color: colors.textSoft,
     },
     muted: {
       fontFamily: "Sora_400Regular",
-      fontSize: scale(13, m),
-      lineHeight: scale(18, m),
+      fontSize: fs("muted"),
+      lineHeight: lh("muted"),
       color: colors.textMuted,
     },
+    label: {
+      fontFamily: "Sora_600SemiBold",
+      fontSize: fs("label"),
+      lineHeight: lh("label"),
+      color: colors.textSoft,
+    },
+    link: {
+      fontFamily: "Sora_600SemiBold",
+      fontSize: fs("link"),
+      lineHeight: lh("link"),
+      color: colors.brassSoft,
+    },
+    // Sentence case now: no uppercase eyebrows, so English and Hindi share
+    // one structure. Kept as an alias of `label` for older call sites.
     eyebrow: {
       fontFamily: "Sora_600SemiBold",
-      fontSize: scale(11, m),
-      lineHeight: scale(14, m),
-      letterSpacing: 1.6,
-      textTransform: "uppercase",
-      color: colors.textMuted,
+      fontSize: fs("eyebrow"),
+      lineHeight: lh("eyebrow"),
+      color: colors.textSoft,
     },
     sanskrit: {
-      // Fraunces has no Devanagari glyphs — it silently fell back to the
-      // system font here. Noto Serif Devanagari is the intended serif voice.
       fontFamily: "NotoSerifDevanagari_500Medium",
-      fontSize: scale(22, m),
-      lineHeight: scale(36, m),
+      fontSize: fs("sanskrit"),
+      lineHeight: lh("sanskrit"),
+      color: colors.text,
+    },
+    sanskritHero: {
+      fontFamily: "NotoSerifDevanagari_500Medium",
+      fontSize: fs("sanskritHero"),
+      lineHeight: lh("sanskritHero"),
       color: colors.text,
     },
   });

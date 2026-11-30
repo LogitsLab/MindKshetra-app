@@ -101,6 +101,8 @@ export default function SlokaScreen() {
     });
   };
 
+  // Grounds Madhav on this verse while the screen is mounted. Madhav opens
+  // as a modal over it, so this must not clear on blur.
   useEffect(() => {
     setVerseContext(slokaId);
     return () => {
@@ -1173,7 +1175,6 @@ const styles = StyleSheet.create({
     justifyContent: "space-between",
   },
   topCitation: {
-    letterSpacing: 1.4,
   },
   actionNotices: {
     paddingHorizontal: spacing.lg,
@@ -1232,7 +1233,6 @@ const styles = StyleSheet.create({
   },
   credit: {
     fontSize: 11,
-    letterSpacing: 1.2,
   },
   tools: {
     marginTop: spacing.md,
@@ -1327,7 +1327,6 @@ const styles = StyleSheet.create({
   },
   langChipText: {
     fontSize: 11,
-    letterSpacing: 1,
     fontFamily: "Sora_600SemiBold",
   },
   journalSection: {

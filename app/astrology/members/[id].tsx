@@ -325,7 +325,6 @@ const styles = StyleSheet.create({
     marginTop: 2,
     fontSize: 10,
     lineHeight: 14,
-    textTransform: "uppercase",
     letterSpacing: 0.7,
   },
   avatar: {

@@ -291,7 +291,7 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "space-between",
   },
-  distLabel: { textTransform: "uppercase" },
+  distLabel: {},
   barTrack: { height: 3, marginTop: spacing.sm, overflow: "hidden" },
   barFill: { height: 3 },
   linkRow: {

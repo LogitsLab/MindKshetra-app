@@ -1,132 +1,46 @@
-import React, { useEffect, useRef } from "react";
-import {
-  AccessibilityInfo,
-  Animated,
-  ImageBackground,
-  StyleSheet,
-  View,
-} from "react-native";
-import { LinearGradient } from "expo-linear-gradient";
+import React from "react";
+import { StyleSheet, View, useWindowDimensions } from "react-native";
+import Svg, { Defs, RadialGradient, Rect, Stop } from "react-native-svg";
 import { useTheme } from "@/context/ThemeContext";
-import { images } from "@/theme/assets";
 
 type Props = {
   intensity?: "default" | "strong" | "soft";
 };
 
-/** Web-parity atmosphere: hero photo + veil + teal/brass light. */
+/**
+ * Design v3 page atmosphere: still air. The ground colour with one soft teal
+ * light from the top-left, taken from the app's paintings
+ * (radial-gradient(115% 36% at 12% 0%, atmosphereTeal, transparent 72%)).
+ * Nothing moves, so there is nothing to switch off under reduced motion.
+ */
 export function Atmosphere({ intensity = "default" }: Props) {
   const { colors, mode } = useTheme();
-  const breathe = useRef(new Animated.Value(1)).current;
-  const [reduceMotion, setReduceMotion] = React.useState(false);
-
-  useEffect(() => {
-    AccessibilityInfo.isReduceMotionEnabled().then(setReduceMotion);
-    const sub = AccessibilityInfo.addEventListener(
-      "reduceMotionChanged",
-      setReduceMotion
-    );
-    return () => sub.remove();
-  }, []);
-
-  useEffect(() => {
-    if (reduceMotion) {
-      breathe.setValue(1);
-      return;
-    }
-    const loop = Animated.loop(
-      Animated.sequence([
-        Animated.timing(breathe, {
-          toValue: 1.06,
-          duration: 7000,
-          useNativeDriver: true,
-        }),
-        Animated.timing(breathe, {
-          toValue: 1,
-          duration: 7000,
-          useNativeDriver: true,
-        }),
-      ])
-    );
-    loop.start();
-    return () => loop.stop();
-  }, [breathe, reduceMotion]);
-
-  const veil =
-    mode === "dark"
-      ? intensity === "strong"
-        ? (["rgba(7,9,15,0.65)", "rgba(7,9,15,0.82)", "rgba(7,9,15,0.95)"] as const)
-        : intensity === "soft"
-          ? (["rgba(7,9,15,0.18)", "rgba(7,9,15,0.48)", "rgba(7,9,15,0.78)"] as const)
-          : (["rgba(7,9,15,0.55)", "rgba(7,9,15,0.7)", "rgba(7,9,15,0.9)"] as const)
-      : (["rgba(7,9,15,0.25)", "rgba(7,9,15,0.15)", "rgba(7,9,15,0.35)"] as const);
-
+  const { width, height } = useWindowDimensions();
+  const strength =
+    intensity === "strong" ? 0.32 : intensity === "soft" ? 0.16 : mode === "dark" ? 0.22 : 1;
+  // atmosphereTeal is rgba(r,g,b,a); the design draws it at 0.22 in the dark.
+  const base = colors.atmosphereTeal.replace(/rgba\(([^)]+),\s*[\d.]+\)/, "rgb($1)");
+  const alpha = mode === "dark" ? strength : 0.1 * strength;
   return (
-    <View pointerEvents="none" style={StyleSheet.absoluteFill}>
-      <ImageBackground
-        source={images.hero}
-        style={StyleSheet.absoluteFill}
-        imageStyle={styles.heroImage}
-        resizeMode="cover"
-      />
-      <LinearGradient
-        colors={[colors.atmosphereTeal, "transparent"]}
-        start={{ x: 0.5, y: 0 }}
-        end={{ x: 0.5, y: 0.55 }}
-        style={styles.teal}
-      />
-      <LinearGradient
-        colors={[colors.atmosphereBrass, "transparent"]}
-        start={{ x: 1, y: 0.2 }}
-        end={{ x: 0.3, y: 0.7 }}
-        style={styles.brass}
-      />
-      <LinearGradient colors={[...veil]} style={StyleSheet.absoluteFill} />
-      {!reduceMotion ? (
-        <Animated.View
-          style={[
-            styles.rings,
-            {
-              borderColor: colors.brass,
-              opacity: breathe.interpolate({
-                inputRange: [1, 1.06],
-                outputRange: [0.12, 0.22],
-              }),
-              transform: [{ scale: breathe }],
-            },
-          ]}
-        />
-      ) : null}
+    <View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: colors.void }]}>
+      <Svg width={width} height={Math.max(height, 1)} style={StyleSheet.absoluteFill}>
+        <Defs>
+          <RadialGradient
+            id="atmo"
+            cx={width * 0.12}
+            cy={0}
+            rx={width * 1.15}
+            ry={height * 0.36}
+            fx={width * 0.12}
+            fy={0}
+            gradientUnits="userSpaceOnUse"
+          >
+            <Stop offset="0" stopColor={base} stopOpacity={alpha} />
+            <Stop offset="0.72" stopColor={base} stopOpacity={0} />
+          </RadialGradient>
+        </Defs>
+        <Rect x={0} y={0} width={width} height={height} fill="url(#atmo)" />
+      </Svg>
     </View>
   );
 }
-
-const styles = StyleSheet.create({
-  heroImage: {
-    // Focal ~ center 38% like web
-    top: -40,
-  },
-  teal: {
-    position: "absolute",
-    top: 0,
-    left: 0,
-    right: 0,
-    height: 280,
-  },
-  brass: {
-    position: "absolute",
-    top: 40,
-    right: 0,
-    width: 220,
-    height: 220,
-  },
-  rings: {
-    position: "absolute",
-    top: "18%",
-    alignSelf: "center",
-    width: 280,
-    height: 280,
-    borderRadius: 140,
-    borderWidth: StyleSheet.hairlineWidth * 2,
-  },
-});

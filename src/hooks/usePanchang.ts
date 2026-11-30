@@ -6,10 +6,11 @@ import {
   setStoredPanchang,
 } from "@/storage/local";
 import type { PanchangDay } from "@/types";
+import { isDefaultCity, usePanchangCity } from "@/hooks/usePanchangCity";
 
 /**
- * Day-scoped daily panchang (v1 always uses the server's shared New Delhi
- * reference sky). Freshness uses the Asia/Kolkata civil day so devices in
+ * Day-scoped daily panchang for the person's Panchang city (New Delhi, the
+ * shared reference sky, until they choose one). Freshness uses the Asia/Kolkata civil day so devices in
  * other zones do not serve yesterday's sky near IST midnight.
  */
 export function usePanchang(): {
@@ -24,6 +25,8 @@ export function usePanchang(): {
   const [error, setError] = useState<string | null>(null);
   const [stale, setStale] = useState(false);
   const [reloadKey, setReloadKey] = useState(0);
+  const { city } = usePanchangCity();
+  const cityKey = `${city.lat.toFixed(3)},${city.lng.toFixed(3)}`;
 
   const reload = useCallback(() => {
     setError(null);
@@ -36,7 +39,8 @@ export function usePanchang(): {
     (async () => {
       const todayIst = istDayStamp();
       const stored = await getStoredPanchang();
-      if (reloadKey === 0 && stored && stored.date === todayIst) {
+      const storedCity = stored?.city ?? "28.614,77.209";
+      if (reloadKey === 0 && stored && stored.date === todayIst && storedCity === cityKey) {
         if (alive) {
           setPanchang(stored.payload);
           setLoading(false);
@@ -44,8 +48,8 @@ export function usePanchang(): {
         return;
       }
       try {
-        const fresh = await panchangApi.today();
-        await setStoredPanchang({ date: todayIst, payload: fresh });
+        const fresh = await panchangApi.today(isDefaultCity(city) ? null : city);
+        await setStoredPanchang({ date: todayIst, payload: fresh, city: cityKey });
         if (alive) {
           setPanchang(fresh);
           setStale(false);
@@ -53,9 +57,13 @@ export function usePanchang(): {
         }
       } catch (e) {
         if (alive) {
-          if (stored) {
+          // Offline: an older sky for the same city is better than nothing,
+          // but another city's sunrise and tithi must never stand in for it.
+          if (stored && storedCity === cityKey) {
             setPanchang(stored.payload);
             setStale(true);
+          } else {
+            setPanchang(null);
           }
           setError((e as Error).message || "offline");
         }
@@ -66,7 +74,8 @@ export function usePanchang(): {
     return () => {
       alive = false;
     };
-  }, [reloadKey]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [reloadKey, cityKey]);
 
   return { panchang, loading, error, stale, reload };
 }

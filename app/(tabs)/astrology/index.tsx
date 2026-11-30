@@ -2,6 +2,8 @@ import React, { useEffect, useState } from "react";
 import { Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { useRouter } from "expo-router";
 import { Screen } from "@/components/Screen";
+import { Avatar } from "@/components/ui";
+import { useYou } from "@/hooks/useYou";
 import { Text } from "@/components/Text";
 import { Panel } from "@/components/Panel";
 import { astrologyApi } from "@/api/endpoints";
@@ -14,6 +16,7 @@ import type { AstrologyMember } from "@/types";
 
 export default function AstrologyHub() {
   const router = useRouter();
+  const you = useYou();
   const { colors } = useTheme();
   const { t } = useLanguage();
   const { isSignedIn } = useAuth();
@@ -114,9 +117,7 @@ export default function AstrologyHub() {
           <Text variant="display" style={styles.title}>
             {t("astroTitle")}
           </Text>
-          <Text variant="sanskrit" style={{ color: colors.brass }}>
-            ज्योतिष
-          </Text>
+          <Avatar initial={you.initial} onPress={() => router.push("/account")} />
         </View>
 
         <Pressable
@@ -273,15 +274,12 @@ const styles = StyleSheet.create({
   },
   titleRow: {
     flexDirection: "row",
-    alignItems: "baseline",
+    alignItems: "center",
+    justifyContent: "space-between",
     gap: spacing.md,
     marginBottom: spacing.lg,
   },
-  title: {
-    fontFamily: "Fraunces_500Medium",
-    fontSize: 31,
-    lineHeight: 38,
-  },
+  title: { flex: 1 },
   tithi: {
     minHeight: 74,
     borderRadius: 37,
