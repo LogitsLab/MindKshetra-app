@@ -5,8 +5,9 @@
  * transcript and add to it. The Madhav screen therefore never adopts a
  * `?session=` param on its own, since a crafted mindkshetra:// link could
  * supply one and bind this device to someone else's conversation. A row in
- * the Madhav tab or history marks the id here just before navigating, and
- * the screen opens it only when the param matches what was marked.
+ * the Madhav tab or history marks the id here just before navigating; the
+ * screen checks the mark while rendering (a pure read, so a discarded render
+ * burns nothing) and clears it once it has adopted that conversation.
  */
 let pending: string | null = null;
 
@@ -14,9 +15,12 @@ export function markSessionToOpen(id: string): void {
   pending = id;
 }
 
-/** True once for the id that was marked; clears the mark either way. */
-export function consumeSessionToOpen(id: string | undefined): boolean {
-  const ok = Boolean(id) && pending === id;
-  pending = null;
-  return ok;
+/** Pure check: was this id marked by the app's own lists? */
+export function isSessionMarked(id: string | undefined): boolean {
+  return Boolean(id) && pending === id;
+}
+
+/** Call once the conversation has been adopted. */
+export function clearSessionMark(id: string): void {
+  if (pending === id) pending = null;
 }

@@ -55,7 +55,7 @@ export default function TodayScreen() {
   const tr = useTr();
   const { isSignedIn } = useAuth();
   const { firstName, initial } = useYou();
-  const { setVerseContext } = useMadhav();
+  const { setBadgeVerse } = useMadhav();
   const { verses, error: votdError, stale: votdStale } = useFeaturedVerses();
   const { panchang } = usePanchang();
   const med = useMeditationProgress();
@@ -68,14 +68,14 @@ export default function TodayScreen() {
   const hi = lang === "hi";
 
   // The verse on screen is what a long press on the badge asks about. Tabs
-  // stay mounted, so this is held only while Today is focused: a verse page
-  // pushed on top owns the context, and coming back restores Today's.
+  // stay mounted, so it is held only while Today is focused. It is a badge
+  // target, not chat grounding: askAboutVerse grounds the chat itself.
   useFocusEffect(
     useCallback(() => {
       if (!votd) return undefined;
-      setVerseContext(votd.id);
-      return () => setVerseContext(null);
-    }, [votd, setVerseContext])
+      setBadgeVerse(votd.id);
+      return () => setBadgeVerse(null);
+    }, [votd, setBadgeVerse])
   );
 
   useEffect(() => {

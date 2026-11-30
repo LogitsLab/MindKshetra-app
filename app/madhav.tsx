@@ -17,7 +17,7 @@ import {
 } from "react-native";
 import { LinearGradient } from "expo-linear-gradient";
 import { useLocalSearchParams, useRouter } from "expo-router";
-import { consumeSessionToOpen } from "@/state/sessionHandoff";
+import { clearSessionMark, isSessionMarked } from "@/state/sessionHandoff";
 import Svg, { Path } from "react-native-svg";
 import { KeyboardProvider, KeyboardStickyView } from "react-native-keyboard-controller";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -171,10 +171,10 @@ export default function MadhavScreen() {
   const openMode = typeof params.mode === "string" ? params.mode : undefined;
   // Only a conversation opened from the app's own lists is adopted; a
   // ?session= from an outside link is ignored (see sessionHandoff).
-  const openSessionRef = useRef<string | undefined | null>(null);
-  if (openSessionRef.current === null) {
-    const requested = typeof params.session === "string" ? params.session : undefined;
-    openSessionRef.current = consumeSessionToOpen(requested) ? requested : undefined;
+  const requestedSession = typeof params.session === "string" ? params.session : undefined;
+  const openSessionRef = useRef<string | undefined>(undefined);
+  if (requestedSession && openSessionRef.current === undefined && isSessionMarked(requestedSession)) {
+    openSessionRef.current = requestedSession;
   }
   const openSession = openSessionRef.current;
   const freshCleared = useRef(false);
@@ -413,7 +413,10 @@ export default function MadhavScreen() {
       }
       const id = openSession ?? (await getChatSessionId());
       if (!id || !alive) return;
-      if (openSession) void setChatSessionId(openSession);
+      if (openSession) {
+        clearSessionMark(openSession);
+        void setChatSessionId(openSession);
+      }
       setSessionId(id);
       try {
         const res = await chatApi.session(id);

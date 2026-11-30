@@ -10,6 +10,14 @@ type MadhavContextValue = {
   /** True after an explicit clear — skips auto-attach of a self chart. */
   chartExplicitlyCleared: boolean;
   setVerseContext: (slokaId: number | null) => void;
+  /**
+   * The verse a long press on the Ask Madhav badge should ask about when the
+   * screen showing it is a tab (Today), set on focus and cleared on blur. It
+   * never grounds a chat by itself, so a blur can't drop what Madhav is about
+   * to read.
+   */
+  badgeVerseId: number | null;
+  setBadgeVerse: (slokaId: number | null) => void;
   setChartSession: (id: string | null, birth?: Record<string, unknown> | null, label?: string) => void;
   /** Quiet chart grounding (no pending prompt). */
   attachMemberChart: (memberId: string, label?: string) => void;
@@ -33,6 +41,8 @@ export function MadhavProvider({ children }: { children: React.ReactNode }) {
     null
   );
   const [slokaId, setSlokaId] = useState<number | null>(null);
+  const [badgeVerseId, setBadgeVerseId] = useState<number | null>(null);
+  const setBadgeVerse = useCallback((id: number | null) => setBadgeVerseId(id), []);
   const [chartExplicitlyCleared, setChartExplicitlyCleared] = useState(false);
   const [streaming, setStreaming] = useState(false);
 
@@ -118,6 +128,8 @@ export function MadhavProvider({ children }: { children: React.ReactNode }) {
       slokaId,
       chartExplicitlyCleared,
       setVerseContext,
+      badgeVerseId,
+      setBadgeVerse,
       setChartSession,
       attachMemberChart,
       clearChartGrounding,
@@ -137,6 +149,8 @@ export function MadhavProvider({ children }: { children: React.ReactNode }) {
       slokaId,
       chartExplicitlyCleared,
       setVerseContext,
+      badgeVerseId,
+      setBadgeVerse,
       setChartSession,
       attachMemberChart,
       clearChartGrounding,
