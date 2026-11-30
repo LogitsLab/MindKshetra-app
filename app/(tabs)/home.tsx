@@ -1,6 +1,6 @@
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { Image, Pressable, ScrollView, Share, StyleSheet, View, useWindowDimensions } from "react-native";
-import { useRouter, type Href } from "expo-router";
+import { useFocusEffect, useRouter, type Href } from "expo-router";
 import { LinearGradient } from "expo-linear-gradient";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Screen } from "@/components/Screen";
@@ -67,10 +67,16 @@ export default function TodayScreen() {
   const votd = verses[0]?.sloka ?? null;
   const hi = lang === "hi";
 
-  // The verse on screen is what a long press on the badge asks about.
-  useEffect(() => {
-    if (votd) setVerseContext(votd.id);
-  }, [votd, setVerseContext]);
+  // The verse on screen is what a long press on the badge asks about. Tabs
+  // stay mounted, so this is held only while Today is focused: a verse page
+  // pushed on top owns the context, and coming back restores Today's.
+  useFocusEffect(
+    useCallback(() => {
+      if (!votd) return undefined;
+      setVerseContext(votd.id);
+      return () => setVerseContext(null);
+    }, [votd, setVerseContext])
+  );
 
   useEffect(() => {
     if (!isSignedIn) {

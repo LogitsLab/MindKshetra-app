@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   ActivityIndicator,
   Pressable,
@@ -8,7 +8,7 @@ import {
   View,
   type LayoutChangeEvent,
 } from "react-native";
-import { useLocalSearchParams, useRouter } from "expo-router";
+import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import * as Haptics from "expo-haptics";
 import Svg, { Path } from "react-native-svg";
@@ -101,13 +101,16 @@ export default function SlokaScreen() {
     });
   };
 
-  useEffect(() => {
-    setVerseContext(slokaId);
-    return () => {
-      setVerseContext(null);
-      stopNarration();
-    };
-  }, [slokaId, setVerseContext]);
+  // Held while this verse is focused, so a verse pushed on top (or Today
+  // underneath) can't leave a stale target behind.
+  useFocusEffect(
+    useCallback(() => {
+      setVerseContext(slokaId);
+      return () => setVerseContext(null);
+    }, [slokaId, setVerseContext])
+  );
+
+  useEffect(() => () => stopNarration(), [slokaId]);
 
   useEffect(() => {
     setStoryLang(lang === "hi" ? "hi" : "en");

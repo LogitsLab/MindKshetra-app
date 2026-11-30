@@ -57,9 +57,13 @@ export function usePanchang(): {
         }
       } catch (e) {
         if (alive) {
-          if (stored) {
+          // Offline: an older sky for the same city is better than nothing,
+          // but another city's sunrise and tithi must never stand in for it.
+          if (stored && storedCity === cityKey) {
             setPanchang(stored.payload);
             setStale(true);
+          } else {
+            setPanchang(null);
           }
           setError((e as Error).message || "offline");
         }

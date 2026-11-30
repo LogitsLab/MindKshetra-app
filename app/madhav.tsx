@@ -17,6 +17,7 @@ import {
 } from "react-native";
 import { LinearGradient } from "expo-linear-gradient";
 import { useLocalSearchParams, useRouter } from "expo-router";
+import { consumeSessionToOpen } from "@/state/sessionHandoff";
 import Svg, { Path } from "react-native-svg";
 import { KeyboardProvider, KeyboardStickyView } from "react-native-keyboard-controller";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -168,7 +169,15 @@ export default function MadhavScreen() {
   // ?mode=new (a fresh conversation), ?mode=incognito, or ?session=<id>.
   const params = useLocalSearchParams<{ mode?: string; session?: string }>();
   const openMode = typeof params.mode === "string" ? params.mode : undefined;
-  const openSession = typeof params.session === "string" ? params.session : undefined;
+  // Only a conversation opened from the app's own lists is adopted; a
+  // ?session= from an outside link is ignored (see sessionHandoff).
+  const openSessionRef = useRef<string | undefined | null>(null);
+  if (openSessionRef.current === null) {
+    const requested = typeof params.session === "string" ? params.session : undefined;
+    openSessionRef.current = consumeSessionToOpen(requested) ? requested : undefined;
+  }
+  const openSession = openSessionRef.current;
+  const freshCleared = useRef(false);
   const startFresh = useRef(openMode === "new" || openMode === "incognito");
   const [incognito, setIncognito] = useState(openMode === "incognito");
   const incognitoRef = useRef(openMode === "incognito");
@@ -393,8 +402,13 @@ export default function MadhavScreen() {
       // when the greeting/language changes, so the guard is load-bearing).
       if (incognitoRef.current) return;
       if (startFresh.current && !openSession) {
-        // A new conversation: forget the last one's pointer, keep it in history.
-        void clearChatSessionId();
+        // A new conversation: forget the last one's pointer once, on open.
+        // This effect re-runs when the greeting arrives; clearing again then
+        // could drop a session a send has just created.
+        if (!freshCleared.current) {
+          freshCleared.current = true;
+          void clearChatSessionId();
+        }
         return;
       }
       const id = openSession ?? (await getChatSessionId());

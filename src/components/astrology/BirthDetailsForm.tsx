@@ -156,12 +156,22 @@ export function BirthDetailsForm({ value, onChange }: Props) {
       );
       return;
     }
+    if (!value.dob) {
+      // The offset (and any historical change to it) depends on the date.
+      setCoordError(
+        tr(
+          "Add the date of birth first: the time zone’s offset depends on it.",
+          "पहले जन्म तिथि जोड़ें: समय क्षेत्र का अंतर उसी पर निर्भर करता है।"
+        )
+      );
+      return;
+    }
     setCoordError(null);
     setCoordBusy(true);
     const label = formatCoords(lat, lng);
     try {
       const r = await astrologyApi.resolveBirth({
-        dob: value.dob ?? new Date().toISOString().slice(0, 10),
+        dob: value.dob,
         tob: value.tobUnknown ? null : value.tob,
         tobUnknown: value.tobUnknown,
         lat,

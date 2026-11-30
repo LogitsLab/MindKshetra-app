@@ -38,7 +38,7 @@ import {
   unregisterPush,
   type PushPermission,
 } from "@/notifications/push";
-import { clearUserLocalState, getStoredPushToken } from "@/storage/local";
+import { clearChatSessionId, clearUserLocalState, getStoredPushToken } from "@/storage/local";
 import { useAuth } from "@/context/AuthContext";
 import { useOnboarding } from "@/context/OnboardingContext";
 import { useLanguage } from "@/context/LanguageContext";
@@ -1391,7 +1391,10 @@ export default function AccountScreen() {
                       onPress: () => {
                         void chatApi
                           .removeAll()
-                          .then(() => setMessage(lang === "hi" ? "सारी बातचीत मिटा दी गई।" : "All conversations deleted."))
+                          .then(async () => {
+                            await clearChatSessionId();
+                            setMessage(lang === "hi" ? "सारी बातचीत मिटा दी गई।" : "All conversations deleted.");
+                          })
                           .catch(() => setMessage(lang === "hi" ? "नहीं मिटा पाए। फिर कोशिश करें।" : "Couldn’t delete. Try again."));
                       },
                     },

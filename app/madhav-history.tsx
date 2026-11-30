@@ -1,6 +1,7 @@
-import React, { useCallback, useEffect, useMemo, useState } from "react";
+import React, { useRef, useCallback, useEffect, useMemo, useState } from "react";
 import { Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
+import { markSessionToOpen } from "@/state/sessionHandoff";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Screen } from "@/components/Screen";
 import { Text } from "@/components/Text";
@@ -40,14 +41,19 @@ export default function MadhavHistoryScreen() {
     }, [load])
   );
 
+  // "Rename" from the Madhav tab opens the field once. The param is consumed
+  // (and cleared) so a later reload can't reopen it over what's being typed.
+  const renameHandled = useRef<string | null>(null);
   useEffect(() => {
-    if (!params.rename || !rows) return;
+    if (!params.rename || !rows || renameHandled.current === params.rename) return;
+    renameHandled.current = params.rename;
     const row = rows.find((r) => r.id === params.rename);
     if (row) {
       setRenaming(row);
       setRenameText(row.title ?? "");
     }
-  }, [params.rename, rows]);
+    router.setParams({ rename: undefined });
+  }, [params.rename, rows, router]);
 
   const onHold = useConversationActions(load, (row) => {
     setRenaming(row);
@@ -66,7 +72,10 @@ export default function MadhavHistoryScreen() {
   const now = Date.now();
   const thisWeek = filtered.filter((r) => now - new Date(r.updated_at).getTime() < WEEK_MS);
   const earlier = filtered.filter((r) => now - new Date(r.updated_at).getTime() >= WEEK_MS);
-  const open = (row: ChatSessionRow) => router.push({ pathname: "/madhav", params: { session: row.id } });
+  const open = (row: ChatSessionRow) => {
+    markSessionToOpen(row.id);
+    router.push({ pathname: "/madhav", params: { session: row.id } });
+  };
 
   return (
     <Screen testID="screen-madhav-history" padded={false}>

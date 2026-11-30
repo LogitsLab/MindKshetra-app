@@ -3,6 +3,7 @@ import { ActionSheetIOS, Alert, Platform, Pressable, StyleSheet, View } from "re
 import { Icon } from "@/components/Icon";
 import { Text } from "@/components/Text";
 import { chatApi, type ChatSessionRow } from "@/api/endpoints";
+import { clearChatSessionId, getChatSessionId } from "@/storage/local";
 import { useLanguage } from "@/context/LanguageContext";
 import { useTheme } from "@/context/ThemeContext";
 
@@ -55,7 +56,11 @@ export function useConversationActions(onChanged: () => void, onRename?: (row: C
           onPress: () => {
             void chatApi
               .remove(row.id)
-              .then(onChanged)
+              .then(async () => {
+                // Madhav must not reopen (and keep writing to) a deleted chat.
+                if ((await getChatSessionId()) === row.id) await clearChatSessionId();
+                onChanged();
+              })
               .catch(() => Alert.alert(hi ? "नहीं मिटा पाए" : "Couldn’t delete", hi ? "फिर कोशिश करें।" : "Try again."));
           },
         },

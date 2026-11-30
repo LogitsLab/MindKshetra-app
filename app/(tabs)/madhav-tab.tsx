@@ -2,6 +2,7 @@ import React, { useCallback, useState } from "react";
 import { Image, Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { LinearGradient } from "expo-linear-gradient";
 import { useFocusEffect, useRouter } from "expo-router";
+import { markSessionToOpen } from "@/state/sessionHandoff";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Screen } from "@/components/Screen";
 import { Text } from "@/components/Text";
@@ -132,7 +133,10 @@ export default function MadhavTabScreen() {
             <Pressable
               testID="madhav-continue"
               accessibilityRole="button"
-              onPress={() => router.push({ pathname: "/madhav", params: { session: latest.id } })}
+              onPress={() => {
+                markSessionToOpen(latest.id);
+                router.push({ pathname: "/madhav", params: { session: latest.id } });
+              }}
               onLongPress={() => onHold(latest)}
               style={({ pressed }) => [
                 styles.continue,
@@ -171,7 +175,10 @@ export default function MadhavTabScreen() {
                 <ConversationRow
                   key={row.id}
                   row={row}
-                  onPress={() => router.push({ pathname: "/madhav", params: { session: row.id } })}
+                  onPress={() => {
+                    markSessionToOpen(row.id);
+                    router.push({ pathname: "/madhav", params: { session: row.id } });
+                  }}
                   onLongPress={() => onHold(row)}
                 />
               ))}
