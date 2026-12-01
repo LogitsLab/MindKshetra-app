@@ -120,6 +120,20 @@ export function ChartDesk({
       | undefined;
     return tc?.precision === "approx" ? tc.window?.castLocal ?? null : null;
   }, [chart]);
+  // Only what holds across the possible birth window: no ascendant, Moon
+  // sign or dasha read from a noon guess.
+  const shownOverview = useMemo(() => {
+    if (!overview) return overview;
+    const dashaOk = factKnown(chart, "dasha.lords");
+    return {
+      ...overview,
+      ascendantSign: factKnown(chart, "lagna") ? overview.ascendantSign : null,
+      moonSign: factKnown(chart, "moon.sign") ? overview.moonSign : null,
+      currentMaha: dashaOk ? overview.currentMaha : null,
+      currentAntar: dashaOk ? overview.currentAntar : null,
+      currentPratyantar: dashaOk ? overview.currentPratyantar : null,
+    };
+  }, [overview, chart]);
   const dashaRangeMonths = useMemo(() => {
     const spread = (chart.timeCertainty as { dashaDateSpreadDays?: number } | undefined)
       ?.dashaDateSpreadDays;
@@ -342,7 +356,7 @@ export function ChartDesk({
             </View>
           </ScrollView>
           <ChartOverviewPanel
-            overview={overview}
+            overview={shownOverview}
             planets={planets}
             tobUnknown={Boolean(chart.tobUnknown)}
             themeLine={themeLine}
