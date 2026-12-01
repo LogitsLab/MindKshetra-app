@@ -39,6 +39,7 @@ describe("birthPayloadFromDetails", () => {
       dob: "1992-08-14",
       tob: "06:45",
       tobUnknown: false,
+      tobPrecision: "exact",
       placeLabel: place.label,
       lat: place.lat,
       lng: place.lng,
@@ -53,7 +54,51 @@ describe("birthPayloadFromDetails", () => {
       tobUnknown: true,
       place,
     });
-    expect(payload).toMatchObject({ tob: null, tobUnknown: true });
+    expect(payload).toMatchObject({ tob: null, tobUnknown: true, tobPrecision: "unknown" });
+  });
+
+  it("sends a part of the day as an approx window around its middle", () => {
+    const payload = birthPayloadFromDetails({
+      dob: "1992-08-14",
+      tob: "06:45",
+      tobUnknown: true,
+      rough: "morning",
+      place,
+    });
+    expect(payload).toMatchObject({
+      tob: "10:00",
+      tobUnknown: true,
+      tobPrecision: "approx",
+      tobWindowMinutes: 120,
+    });
+  });
+
+  it("sends 'around a time' as ±30 minutes", () => {
+    const payload = birthPayloadFromDetails({
+      dob: "1992-08-14",
+      tob: "06:45",
+      tobUnknown: true,
+      rough: "around",
+      aroundTob: "23:50",
+      place,
+    });
+    expect(payload).toMatchObject({
+      tob: "23:50",
+      tobPrecision: "approx",
+      tobWindowMinutes: 30,
+    });
+  });
+
+  it("ignores the rough choice when the time is known", () => {
+    const payload = birthPayloadFromDetails({
+      dob: "1992-08-14",
+      tob: "06:45",
+      tobUnknown: false,
+      rough: "night",
+      place,
+    });
+    expect(payload).toMatchObject({ tob: "06:45", tobPrecision: "exact" });
+    expect(payload).not.toHaveProperty("tobWindowMinutes");
   });
 
   it("is complete without a valid tob when the time is unknown", () => {
