@@ -11,6 +11,8 @@ import { spacing } from "@/theme/tokens";
 type PracticeCard = {
   area: string;
   fact: string;
+  /** Present when the fact comes from a bilingual agreement. */
+  factHi?: string;
   timing: string | null;
   actionIndex: number;
   verse: { id: number; ref: string; english: string; hindi: string };
@@ -56,7 +58,7 @@ export function PressurePracticeCard({ memberId }: { memberId: string }) {
         {t("ppEyebrow")}
       </Text>
       <Text variant="body" style={{ marginTop: spacing.sm }}>
-        {card.fact}
+        {lang === "hi" && card.factHi ? card.factHi : card.fact}
       </Text>
       {card.timing ? (
         <Text variant="muted" style={{ marginTop: spacing.xs }}>

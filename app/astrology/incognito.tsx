@@ -145,6 +145,16 @@ export default function IncognitoChartScreen() {
     if (typeof birth.utcOffsetMinutes === "number") {
       payload.utcOffsetMinutes = birth.utcOffsetMinutes;
     }
+    if (
+      birth.tobPrecision === "exact" ||
+      birth.tobPrecision === "approx" ||
+      birth.tobPrecision === "unknown"
+    ) {
+      payload.tobPrecision = birth.tobPrecision;
+    }
+    if (typeof birth.tobWindowMinutes === "number") {
+      payload.tobWindowMinutes = birth.tobWindowMinutes;
+    }
     return payload;
   }
 

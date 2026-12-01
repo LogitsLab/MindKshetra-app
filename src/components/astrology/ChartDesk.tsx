@@ -12,6 +12,13 @@ import { SouthIndianChart } from "@/components/astrology/SouthIndianChart";
 import { PlanetSheet } from "@/components/astrology/PlanetSheet";
 import { ChartChatPanel } from "@/components/astrology/ChartChatPanel";
 import { HousesPanel } from "@/components/astrology/HousesPanel";
+import {
+  AgreementsList,
+  TimeCertaintyPanel,
+  claimsOf,
+  factKnown,
+} from "@/components/astrology/TimeAndAgreements";
+import { Banner } from "@/components/ui";
 import { planetStrength } from "@/components/astrology/houseStrength";
 import {
   deskChartFromBlob,
@@ -107,6 +114,17 @@ export function ChartDesk({
   const { colors } = useTheme();
   const { lang, t } = useLanguage();
   const desk = useMemo(() => deskChartFromBlob(chart), [chart]);
+  const approxCast = useMemo(() => {
+    const tc = chart.timeCertainty as
+      | { precision?: string; window?: { castLocal?: string } }
+      | undefined;
+    return tc?.precision === "approx" ? tc.window?.castLocal ?? null : null;
+  }, [chart]);
+  const dashaRangeMonths = useMemo(() => {
+    const spread = (chart.timeCertainty as { dashaDateSpreadDays?: number } | undefined)
+      ?.dashaDateSpreadDays;
+    return typeof spread === "number" ? Math.max(1, Math.round(spread / 30.44)) : null;
+  }, [chart]);
   const [style, setStyle] = useState<ChartStyle>("circular");
   const [system, setSystem] = useState<ChartSystem>("vedic");
   const [wheel, setWheel] = useState<WheelMode>("rashi");
@@ -335,14 +353,18 @@ export function ChartDesk({
               sun: t("astroSun"),
               dasha: t("astroCurrentDasha"),
               planet: t("astroPlanet"),
-              tobUnknown:
-                lang === "hi"
+              tobUnknown: approxCast
+                ? lang === "hi"
+                  ? `कुंडली ${approxCast} के लिए बनी है, जो आपके बताए समय का मध्य है। जिन बातों के लिए सटीक समय चाहिए, वे बंद हैं।`
+                  : `Drawn for ${approxCast}, the middle of the time you gave. Readings that need the exact time are locked.`
+                : lang === "hi"
                   ? "जन्म समय पता नहीं, इसलिए कुंडली दोपहर 12:00 के लिए बनी है। लग्न और भाव अनुमानित हैं।"
                   : "Cast for 12:00 PM (noon) because the birth time isn’t known. The ascendant and houses are approximate.",
               approximate: lang === "hi" ? "अनुमानित" : "Approximate",
               atAGlance: t("astroAtAGlance"),
             }}
           />
+          <TimeCertaintyPanel chart={chart} />
           <View style={{ marginTop: spacing.md, gap: 2 }}>
             <Text variant="eyebrow">{t("astroPlanet")}</Text>
             {(faceAsc ? [faceAsc, ...facePlanets] : facePlanets).map((p) => (
@@ -376,6 +398,9 @@ export function ChartDesk({
         </View>
       ) : null}
 
+      {tab === "houses" && !factKnown(chart, "lagna") ? (
+        <Banner icon="lock" text={t("astroHousesLocked")} />
+      ) : null}
       {tab === "houses" ? (
         <HousesPanel
           desk={desk}
@@ -388,10 +413,21 @@ export function ChartDesk({
         />
       ) : null}
 
-      {tab === "dasha" ? dashaNode : null}
+      {tab === "dasha" && !factKnown(chart, "dasha.lords") ? (
+        <Banner icon="lock" text={t("astroDashaLocked")} />
+      ) : null}
+      {tab === "dasha" && factKnown(chart, "dasha.lords") ? (
+        <View style={{ gap: spacing.sm }}>
+          {!factKnown(chart, "dasha.dates") && dashaRangeMonths != null ? (
+            <Banner text={t("astroDashaRangeNote").replace("{months}", String(dashaRangeMonths))} />
+          ) : null}
+          {dashaNode}
+        </View>
+      ) : null}
 
       {tab === "vargas" ? (
         <View style={{ gap: spacing.sm }}>
+          {!factKnown(chart, "d9.lagna") ? <Banner icon="lock" text={t("astroTcLockD9")} /> : null}
           <View style={{ flexDirection: "row", flexWrap: "wrap", gap: spacing.xs }}>
             {(
               [
@@ -467,6 +503,7 @@ export function ChartDesk({
 
       {tab === "yogas" ? (
         <View style={{ gap: spacing.sm }}>
+          {!factKnown(chart, "lagna") ? <Banner icon="lock" text={t("astroYogasLocked")} /> : null}
           {desk.yogas.filter((y) => y.present).length === 0 ? (
             <Text variant="muted">{t("astroNoPresentYogas")}</Text>
           ) : (
@@ -484,7 +521,12 @@ export function ChartDesk({
         </View>
       ) : null}
 
-      {tab === "predictions" ? predictionsNode : null}
+      {tab === "predictions" ? (
+        <View style={{ gap: spacing.md }}>
+          <AgreementsList claims={claimsOf(chart)} />
+          {predictionsNode}
+        </View>
+      ) : null}
 
       {tab === "chat" ? (
         <ChartChatPanel

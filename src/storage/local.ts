@@ -46,6 +46,8 @@ export type PendingAstroSave = {
   dob: string;
   tob: string | null;
   tobUnknown: boolean;
+  tobPrecision?: "exact" | "approx" | "unknown";
+  tobWindowMinutes?: number;
   gender: string | null;
   placeLabel: string;
   lat: number;

@@ -21,13 +21,18 @@ import { useLanguage } from "@/context/LanguageContext";
 import { useTheme } from "@/context/ThemeContext";
 import { radii, spacing } from "@/theme/tokens";
 import {
+  DEFAULT_TOB,
+  PARTS_OF_DAY,
   dateFromDob,
   dateFromTob,
   dobFromDate,
   formatDobDisplay,
+  roughWindow,
+  shiftTob,
   tobFromDate,
   type BirthDetails,
   type GeoPlace,
+  type RoughTime,
 } from "@/components/astrology/birthDetails";
 
 const GEOCODE_DEBOUNCE_MS = 380;
@@ -49,7 +54,7 @@ export function BirthDetailsForm({ value, onChange }: Props) {
   const [placeQuery, setPlaceQuery] = useState(value.place?.label ?? "");
   const [suggestions, setSuggestions] = useState<GeoPlace[]>([]);
   const [geoBusy, setGeoBusy] = useState(false);
-  const [iosPicker, setIosPicker] = useState<"date" | "time" | null>(null);
+  const [iosPicker, setIosPicker] = useState<"date" | "time" | "around" | null>(null);
   const [coordsOpen, setCoordsOpen] = useState(false);
   const [latText, setLatText] = useState("");
   const [lngText, setLngText] = useState("");
@@ -123,6 +128,25 @@ export function BirthDetailsForm({ value, onChange }: Props) {
     setIosPicker((p) => (p === "time" ? null : "time"));
   }
 
+  /** Time picker for "Around a time…" (±30 minutes). */
+  function openAroundPicker() {
+    Keyboard.dismiss();
+    if (Platform.OS === "android") {
+      DateTimePickerAndroid.open({
+        value: dateFromTob(value.aroundTob ?? DEFAULT_TOB),
+        mode: "time",
+        is24Hour: true,
+        onChange: (event, date) => {
+          if (event.type === "set" && date) {
+            onChange({ ...value, rough: "around", aroundTob: tobFromDate(date) });
+          }
+        },
+      });
+      return;
+    }
+    setIosPicker((p) => (p === "around" ? null : "around"));
+  }
+
   function pickPlace(s: GeoPlace) {
     onChange({ ...value, place: s });
     setPlaceQuery(s.label);
@@ -143,6 +167,7 @@ export function BirthDetailsForm({ value, onChange }: Props) {
   ];
   const hi = lang === "hi";
   const tr = (en: string, h: string) => (hi ? h : en);
+  const approx = roughWindow(value);
 
   async function applyCoordinates() {
     const lat = Number(latText.replace(",", "."));
@@ -286,8 +311,66 @@ export function BirthDetailsForm({ value, onChange }: Props) {
         <>
           <View style={[styles.field, { borderColor: colors.line, backgroundColor: colors.raised }]}>
             <Icon name="clock" size={18} color={colors.textMuted} />
-            <Text variant="body">{tr("12:00 PM · noon, used by default", "दोपहर 12:00 · डिफ़ॉल्ट रूप से")}</Text>
+            <Text variant="body" style={{ flex: 1 }}>
+              {approx
+                ? tr(
+                    `Drawn for ${approx.middle}; checked across ${shiftTob(approx.middle, -approx.halfMinutes)}–${shiftTob(approx.middle, approx.halfMinutes)}`,
+                    `${approx.middle} के लिए बनाई जाएगी; ${shiftTob(approx.middle, -approx.halfMinutes)}–${shiftTob(approx.middle, approx.halfMinutes)} तक जाँची जाएगी`
+                  )
+                : tr("12:00 PM · noon, used by default", "दोपहर 12:00 · डिफ़ॉल्ट रूप से")}
+            </Text>
           </View>
+          <Text variant="label" style={{ marginTop: 4 }}>
+            {tr("Roughly when?", "मोटे तौर पर कब?")}
+          </Text>
+          <Text variant="muted">{tr("Even a part of the day is enough.", "दिन का हिस्सा भी काफ़ी है।")}</Text>
+          <ChipWrap>
+            {[
+              ...PARTS_OF_DAY.map((p) => ({ id: p.id as RoughTime, label: hi ? p.hi : p.en })),
+              { id: "around" as RoughTime, label: tr("Around a time…", "लगभग किसी समय…") },
+              { id: "none" as RoughTime, label: tr("No idea", "बिल्कुल पता नहीं") },
+            ].map((opt) => (
+              <Chip
+                key={opt.id}
+                testID={`tob-rough-${opt.id}`}
+                label={opt.label}
+                size="small"
+                selected={(value.rough ?? "none") === opt.id}
+                onPress={() => {
+                  onChange({ ...value, rough: opt.id });
+                  if (opt.id === "around") openAroundPicker();
+                }}
+              />
+            ))}
+          </ChipWrap>
+          {value.rough === "around" ? (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={tr("Rough time (±30 minutes)", "लगभग समय (±30 मिनट)")}
+              onPress={openAroundPicker}
+              style={fieldStyle}
+            >
+              <Icon name="clock" size={18} color={colors.textMuted} />
+              <Text variant="body">{tr(`Around ${value.aroundTob ?? DEFAULT_TOB}`, `लगभग ${value.aroundTob ?? DEFAULT_TOB}`)}</Text>
+            </Pressable>
+          ) : null}
+          {Platform.OS === "ios" && iosPicker === "around" ? (
+            <View style={[styles.pickerPanel, { borderColor: colors.line, backgroundColor: colors.field }]}>
+              <DateTimePicker
+                key="astro-around"
+                value={dateFromTob(value.aroundTob ?? DEFAULT_TOB)}
+                mode="time"
+                display="spinner"
+                minimumDate={new Date(1800, 0, 1)}
+                maximumDate={new Date(2100, 11, 31)}
+                themeVariant={mode}
+                onChange={(_event, date) => {
+                  if (date) onChange({ ...value, rough: "around", aroundTob: tobFromDate(date) });
+                }}
+              />
+              <Button label={t("astroPickerDone")} variant="secondary" onPress={() => setIosPicker(null)} />
+            </View>
+          ) : null}
           <View style={[styles.note, { backgroundColor: colors.raised }]}>
             <Icon name="info" size={18} color={colors.tealGlow} />
             <View style={{ flex: 1, gap: 4 }}>
@@ -296,8 +379,8 @@ export function BirthDetailsForm({ value, onChange }: Props) {
               </Text>
               <Text variant="soft" style={{ fontSize: 14, lineHeight: hi ? 24 : 20 }}>
                 {tr(
-                  "The ascendant and houses can change every two hours, so readings that depend on them are marked approximate until you add the time. A birth certificate, a hospital record or an elder in the family often knows.",
-                  "लग्न और भाव हर दो घंटे में बदल सकते हैं, इसलिए उन पर टिकी बातें समय जोड़ने तक अनुमानित मानी जाती हैं। जन्म प्रमाणपत्र, अस्पताल का रिकॉर्ड या परिवार के कोई बड़े अक्सर जानते हैं।"
+                  "Without the time, some details can’t be read: the ascendant and houses, the navamsa ascendant, KP timing, and usually the dasha dates. Planet signs and the links between planets stay the same all day, so those readings stay. A birth certificate, a hospital record or an elder in the family often knows.",
+                  "समय के बिना कुछ बातें नहीं पढ़ी जा सकतीं: लग्न और भाव, नवांश लग्न, KP समय, और अक्सर दशा की तिथियाँ। ग्रहों की राशियाँ और ग्रहों के आपसी संबंध पूरे दिन वही रहते हैं, इसलिए वे पठन बने रहते हैं। जन्म प्रमाणपत्र, अस्पताल का रिकॉर्ड या परिवार के कोई बड़े अक्सर जानते हैं।"
                 )}
               </Text>
             </View>
