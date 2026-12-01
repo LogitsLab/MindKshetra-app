@@ -393,8 +393,9 @@ export const en = {
   astroAgreeFooter: "This counts agreement between methods. It is not a probability, and it isn’t advice.",
   astroAgreeNone: "Nothing here reaches agreement for this birth time yet.",
   astroYogasLocked: "House-based yogas need the birth time, so only yogas between planets are shown.",
-  astroHousesLocked: "Houses are counted from the ascendant, which changes every two hours. These come from a noon guess: add a birth time to read them.",
+  astroHousesLocked: "Houses are counted from the ascendant, which changes about every two hours. Your possible birth window covers more than one, so these are drawn for a single moment inside it. Add an exact time to read them.",
   astroDashaLocked: "The Moon changed nakshatra during the possible birth window, so the dasha periods aren’t known yet. Add a birth time, even a rough one, to read them.",
+  astroDashaLockedNoTime: "The dasha periods start from the Moon’s exact position at birth, which needs the birth time. Add a birth time, even a rough one, to read them.",
   astroDashaRangeNote: "These dates can move by up to {months} months either way until an exact time is added.",
 } as const;
 
@@ -786,7 +787,8 @@ export const hi: Record<keyof typeof en, string> = {
   astroAgreeFooter: "यह पद्धतियों के बीच सहमति गिनता है। यह संभावना नहीं है, और सलाह भी नहीं।",
   astroAgreeNone: "इस जन्म समय के लिए यहाँ अभी किसी बात पर सहमति नहीं बनती।",
   astroYogasLocked: "भाव पर आधारित योगों के लिए जन्म समय चाहिए, इसलिए केवल ग्रहों के आपसी योग दिखाए गए हैं।",
-  astroHousesLocked: "भाव लग्न से गिने जाते हैं, जो हर दो घंटे में बदलता है। ये दोपहर के अनुमान से हैं: इन्हें पढ़ने के लिए जन्म समय जोड़ें।",
+  astroHousesLocked: "भाव लग्न से गिने जाते हैं, जो लगभग हर दो घंटे में बदलता है। आपके संभावित जन्म समय में एक से अधिक लग्न आते हैं, इसलिए ये उसके भीतर के एक क्षण के लिए बनाए गए हैं। इन्हें पढ़ने के लिए सटीक समय जोड़ें।",
   astroDashaLocked: "संभावित जन्म समय के दौरान चंद्र ने नक्षत्र बदला, इसलिए दशाएँ अभी ज्ञात नहीं हैं। उन्हें पढ़ने के लिए जन्म समय जोड़ें, मोटा अनुमान भी चलेगा।",
+  astroDashaLockedNoTime: "दशाएँ जन्म के समय चंद्र की ठीक स्थिति से शुरू होती हैं, जिसके लिए जन्म समय चाहिए। उन्हें पढ़ने के लिए जन्म समय जोड़ें, मोटा अनुमान भी चलेगा।",
   astroDashaRangeNote: "सटीक समय जोड़ने तक ये तिथियाँ {months} महीने तक आगे-पीछे हो सकती हैं।",
 };

@@ -17,6 +17,7 @@ import {
   TimeCertaintyPanel,
   claimsOf,
   factKnown,
+  timeCertaintyOf,
 } from "@/components/astrology/TimeAndAgreements";
 import { Banner } from "@/components/ui";
 import { planetStrength } from "@/components/astrology/houseStrength";
@@ -125,13 +126,18 @@ export function ChartDesk({
   const shownOverview = useMemo(() => {
     if (!overview) return overview;
     const dashaOk = factKnown(chart, "dasha.lords");
+    const datesOk = factKnown(chart, "dasha.dates");
+    // Lords can hold while their dates still move by months: keep the lord,
+    // drop the range.
+    const period = <P extends { start?: string; end?: string }>(p: P | null | undefined) =>
+      !dashaOk || !p ? null : datesOk ? p : { ...p, start: undefined, end: undefined };
     return {
       ...overview,
       ascendantSign: factKnown(chart, "lagna") ? overview.ascendantSign : null,
       moonSign: factKnown(chart, "moon.sign") ? overview.moonSign : null,
-      currentMaha: dashaOk ? overview.currentMaha : null,
-      currentAntar: dashaOk ? overview.currentAntar : null,
-      currentPratyantar: dashaOk ? overview.currentPratyantar : null,
+      currentMaha: period(overview.currentMaha),
+      currentAntar: period(overview.currentAntar),
+      currentPratyantar: period(overview.currentPratyantar),
     };
   }, [overview, chart]);
   const dashaRangeMonths = useMemo(() => {
@@ -428,7 +434,10 @@ export function ChartDesk({
       ) : null}
 
       {tab === "dasha" && !factKnown(chart, "dasha.lords") ? (
-        <Banner icon="lock" text={t("astroDashaLocked")} />
+        <Banner
+          icon="lock"
+          text={t(timeCertaintyOf(chart)?.facts ? "astroDashaLocked" : "astroDashaLockedNoTime")}
+        />
       ) : null}
       {tab === "dasha" && factKnown(chart, "dasha.lords") ? (
         <View style={{ gap: spacing.sm }}>
