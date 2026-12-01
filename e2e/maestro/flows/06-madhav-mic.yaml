@@ -12,6 +12,11 @@ tags:
     file: ../helpers/complete-onboarding.yaml
 - tapOn:
     id: madhav-fab
+# D3: the first tap opens the greeting card; a second tap opens the chat.
+- assertVisible:
+    id: madhav-card
+- tapOn:
+    id: madhav-fab
 - extendedWaitUntil:
     visible:
       id: screen-madhav
