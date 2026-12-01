@@ -54,4 +54,3 @@ export function claimsOf(chart: Record<string, unknown> | null | undefined): App
       typeof (c as AppClaim).title?.en === "string"
   );
 }
-
