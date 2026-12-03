@@ -98,7 +98,21 @@ export function FluteProvider({ children }: { children: React.ReactNode }) {
     };
   }, []);
 
-  useEffect(() => onFluteHold(setHeld), []);
+  // Step aside at once; come back only after 1.5 s of quiet, so a chapter
+  // playing verse after verse does not let the flute in between them.
+  useEffect(() => {
+    let settle: ReturnType<typeof setTimeout> | null = null;
+    const off = onFluteHold((h) => {
+      if (settle) clearTimeout(settle);
+      settle = null;
+      if (h) setHeld(true);
+      else settle = setTimeout(() => setHeld(false), 1500);
+    });
+    return () => {
+      off();
+      if (settle) clearTimeout(settle);
+    };
+  }, []);
 
   useEffect(() => {
     const sub = AppState.addEventListener("change", (s) => setActive(s === "active"));
