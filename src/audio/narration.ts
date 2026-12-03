@@ -163,6 +163,9 @@ async function playLoaded(
     return false;
   }
 
+  // Step the flute aside before setting the spoken mode, so a flute that
+  // was about to start does not set its quieter mode after ours.
+  fluteAside(true);
   await ensureAudioMode();
   if (mySession !== session) {
     options.onStopped?.();

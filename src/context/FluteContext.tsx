@@ -15,6 +15,7 @@ import {
   FLUTE_DEFAULTS,
   FLUTE_PREFS_KEY,
   FLUTE_VOLUME,
+  fluteHeld,
   fluteQuietOn,
   onFluteHold,
   parseFlutePrefs,
@@ -156,6 +157,7 @@ export function FluteProvider({ children }: { children: React.ReactNode }) {
     const target = FLUTE_VOLUME[prefs.level];
     if (shouldPlay) {
       void (async () => {
+        if (fluteHeld()) return;
         try {
           await setAudioModeAsync({
             playsInSilentMode: false,
@@ -166,7 +168,9 @@ export function FluteProvider({ children }: { children: React.ReactNode }) {
         } catch {
           /* play with whatever mode is set */
         }
-        if (my !== gen.current) return;
+        // A verse may have started while the mode was being set: it sets its
+        // own mode next, and the flute stays aside.
+        if (my !== gen.current || fluteHeld()) return;
         try {
           const p = ensurePlayer();
           if (!p.playing) {
