@@ -8,6 +8,7 @@ import { useLanguage } from "@/context/LanguageContext";
 import { useTheme } from "@/context/ThemeContext";
 import { Icon } from "@/components/Icon";
 import { Avatar } from "@/components/ui";
+import { FluteSwitch } from "@/components/FluteSwitch";
 import { useYou } from "@/hooks/useYou";
 import { spacing } from "@/theme/tokens";
 
@@ -47,6 +48,20 @@ export function BackButton({ fallback = "/(tabs)/home" }: { fallback?: string })
     >
       <Icon name="chevronLeft" size={20} color={colors.text} />
     </Pressable>
+  );
+}
+
+/**
+ * Top right of every tab root: the background flute's switch, then You
+ * (design: Sound › A, App).
+ */
+export function YouActions({ initial, onMedia = false }: { initial: string; onMedia?: boolean }) {
+  const router = useRouter();
+  return (
+    <View style={styles.you}>
+      <FluteSwitch onMedia={onMedia} />
+      <Avatar initial={initial} onMedia={onMedia} onPress={() => router.push("/account")} />
+    </View>
   );
 }
 
@@ -121,7 +136,7 @@ export function ScreenHeader({
         ) : null}
       </View>
       {you ? (
-        <Avatar initial={initial} onPress={() => router.push("/account")} />
+        <YouActions initial={initial} />
       ) : showBrand ? (
         <HeaderBrandRight />
       ) : null}
@@ -138,6 +153,12 @@ const styles = StyleSheet.create({
     marginTop: spacing.sm,
     marginBottom: spacing.sm,
     minHeight: 44,
+  },
+  you: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    flexShrink: 0,
   },
   brandRight: {
     flexDirection: "row",

@@ -2,7 +2,7 @@ import React, { useEffect, useState } from "react";
 import { Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { useRouter } from "expo-router";
 import { Screen } from "@/components/Screen";
-import { Avatar } from "@/components/ui";
+import { YouActions } from "@/components/ScreenHeader";
 import { useYou } from "@/hooks/useYou";
 import { Text } from "@/components/Text";
 import { Panel } from "@/components/Panel";
@@ -117,7 +117,7 @@ export default function AstrologyHub() {
           <Text variant="display" style={styles.title}>
             {t("astroTitle")}
           </Text>
-          <Avatar initial={you.initial} onPress={() => router.push("/account")} />
+          <YouActions initial={you.initial} />
         </View>
 
         <Pressable

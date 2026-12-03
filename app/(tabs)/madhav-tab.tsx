@@ -8,7 +8,8 @@ import { Screen } from "@/components/Screen";
 import { Text } from "@/components/Text";
 import { Button } from "@/components/Button";
 import { Icon } from "@/components/Icon";
-import { Avatar, Chip, ChipWrap, Group, Row, SectionHeading } from "@/components/ui";
+import { Chip, ChipWrap, Group, Row, SectionHeading } from "@/components/ui";
+import { YouActions } from "@/components/ScreenHeader";
 import { ConversationRow, Tag, messagesLabel, useConversationActions, whenLabel } from "@/components/madhav/ConversationRows";
 import { chatApi, type ChatSessionRow } from "@/api/endpoints";
 import { useLanguage } from "@/context/LanguageContext";
@@ -77,7 +78,7 @@ export default function MadhavTabScreen() {
               {tr("Your guide in the Gita", "गीता में आपके मार्गदर्शक")}
             </Text>
           </View>
-          <Avatar initial={initial} onPress={() => router.push("/account")} />
+          <YouActions initial={initial} />
         </View>
 
         {/* The hero: Madhav's painting, portrait, the one brass button. */}

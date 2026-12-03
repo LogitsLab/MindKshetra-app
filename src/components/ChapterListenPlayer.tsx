@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useRef, useState } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { resolveRecitationUrl } from "@/audio/manifest";
+import { holdFlute } from "@/audio/flute";
 import {
   getNarrationSession,
   pauseNarration,
@@ -87,6 +88,12 @@ export function ChapterListenPlayer({
       gapTimerRef.current = null;
     }
   };
+
+  // The background flute stays aside for the whole listen, gaps included.
+  useEffect(() => {
+    if (status !== "playing") return;
+    return holdFlute();
+  }, [status]);
 
   const stop = useCallback(() => {
     genRef.current += 1;

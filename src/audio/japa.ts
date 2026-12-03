@@ -36,7 +36,8 @@ let playingUntil = 0;
 let audioModeSet = false;
 
 async function ensureAudioMode(): Promise<void> {
-  if (audioModeSet) return;
+  // Set every time: the background flute may have left the quieter
+  // "ambient" mode behind.
   try {
     await setAudioModeAsync({
       playsInSilentMode: true,
