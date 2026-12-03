@@ -225,6 +225,7 @@ export async function playUrl(
     return await playLoaded(url, options, mySession);
   } catch {
     if (mySession === session) {
+      fluteAside(false);
       clearActiveCallbacks();
       options.onError?.();
     }
@@ -267,6 +268,7 @@ export async function playNarrationIfAvailable(
     return await playLoaded(url, options, mySession);
   } catch {
     if (mySession === session) {
+      fluteAside(false);
       clearActiveCallbacks();
       options.onStopped?.();
     }
