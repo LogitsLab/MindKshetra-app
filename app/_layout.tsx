@@ -18,6 +18,7 @@ import { TextScaleProvider } from "@/context/TextScaleContext";
 import { OnboardingProvider } from "@/context/OnboardingContext";
 import { AuthProvider } from "@/context/AuthContext";
 import { MadhavProvider } from "@/context/MadhavContext";
+import { FluteProvider } from "@/context/FluteContext";
 import { warmAudioManifest } from "@/audio/manifest";
 import { BootReveal } from "@/components/BootReveal";
 import { AskMadhavBadge } from "@/components/AskMadhavBadge";
@@ -237,9 +238,11 @@ export default function RootLayout() {
               <OnboardingProvider>
                 <AuthProvider>
                   <MadhavProvider>
-                    <OnboardingGate>
-                      <AppWithBootReveal />
-                    </OnboardingGate>
+                    <FluteProvider>
+                      <OnboardingGate>
+                        <AppWithBootReveal />
+                      </OnboardingGate>
+                    </FluteProvider>
                   </MadhavProvider>
                 </AuthProvider>
               </OnboardingProvider>

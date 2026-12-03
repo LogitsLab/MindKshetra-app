@@ -21,6 +21,7 @@ import { BrandMark } from "@/components/BrandMark";
 import { BRAND_CREDIT, BRAND_NAME, BrandNavLabel } from "@/components/BrandWordmark";
 import { PracticeMarks } from "@/components/PracticeMarks";
 import { Group, Row, SectionHeading, Segmented } from "@/components/ui";
+import { FluteSettings } from "@/components/FluteSwitch";
 import { usePanchangCity } from "@/hooks/usePanchangCity";
 import {
   chatApi,
@@ -1287,7 +1288,7 @@ export default function AccountScreen() {
 
         <Hairline style={{ marginVertical: spacing.lg }} />
 
-        {/* Design v3 settings: Language, Appearance, Reading, Practice, Privacy. */}
+        {/* Design v3 settings: Language, Appearance, Sound, Reading, Practice, Privacy. */}
         <SectionHeading title={lang === "hi" ? "भाषा" : "Language"} />
         <Segmented
           options={[
@@ -1318,6 +1319,8 @@ export default function AccountScreen() {
             ? "सिस्टम आपके फ़ोन के अनुसार चलता है: फ़ोन ऐसा करे तो दिन में हल्का और रात में गहरा।"
             : "System follows your phone, light by day and dark by night if your phone does."}
         </Text>
+
+        <FluteSettings />
 
         <SectionHeading title={lang === "hi" ? "पढ़ना" : "Reading"} />
         <Text variant="label">{t("textSizeLabel")}</Text>

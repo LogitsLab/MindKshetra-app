@@ -97,7 +97,8 @@ export async function playSoftBell(volume = 0.45): Promise<boolean> {
   release(bellPlayer);
   bellPlayer = null;
   try {
-    if (!audioModeSet) await ensureAudioMode();
+    // Every time: the background flute may have left "ambient" mode behind.
+    await ensureAudioMode();
     const url = softBellUrl();
     if (url) {
       try {

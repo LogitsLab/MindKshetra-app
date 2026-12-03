@@ -7,7 +7,8 @@ import { Screen } from "@/components/Screen";
 import { Text } from "@/components/Text";
 import { Button } from "@/components/Button";
 import { Icon } from "@/components/Icon";
-import { Avatar, Banner, Card, Chip, ChipWrap, Group, Row, SectionHeading } from "@/components/ui";
+import { Banner, Card, Chip, ChipWrap, Group, Row, SectionHeading } from "@/components/ui";
+import { YouActions } from "@/components/ScreenHeader";
 import { MoonPhase, SunArc } from "@/components/today/Sky";
 import { progressApi, userApi } from "@/api/endpoints";
 import { moods } from "@/data/moods";
@@ -198,7 +199,7 @@ export default function TodayScreen() {
                   {firstName ? `${greeting}, ${firstName}` : greeting}
                 </Text>
               </View>
-              <Avatar initial={initial} onMedia onPress={() => router.push("/account")} />
+              <YouActions initial={initial} onMedia />
             </View>
             <View style={{ marginTop: 14 }} accessible accessibilityLabel={tr("Today’s sky", "आज का आकाश")}>
               <SunArc
