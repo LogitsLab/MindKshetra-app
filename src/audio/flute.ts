@@ -7,9 +7,11 @@
  * quiet screens, the words, and the "something else is playing" register.
  * src/context/FluteContext.tsx holds the player.
  *
- * The loop is an original alaap in Raag Bhupali made for MindKshetra (the
- * website repo's scripts/audio/make-flute.py), the same file the website
- * plays. No third-party recording is bundled.
+ * The loop is Kiran Baral's flute cover "Krish Theme · Krishna Theme · Shri
+ * Krishna Govinda Hare Murari", the clip MindKshetra chose, used with his
+ * permission. It is the same file the website plays, and it is not covered by
+ * the project's AGPL licence (see the website repo's
+ * data/meditation/AUDIO-CREDITS.md).
  */
 
 export type FluteLevel = "low" | "medium" | "high";
@@ -87,6 +89,9 @@ export function onFluteHold(cb: HoldListener): () => void {
 
 /* ------------------------------------------------------------------ Words */
 
+/** Where the credit in Settings › Sound links. */
+export const FLUTE_CREDIT_URL = "https://www.instagram.com/kiranbaralofficial/";
+
 export const FLUTE_COPY = {
   en: {
     name: "Background flute",
@@ -101,6 +106,8 @@ export const FLUTE_COPY = {
     onOpenShort: "Plays softly when you open MindKshetra",
     rule: "Pauses by itself for verses, sessions and videos, and never plays on Care.",
     sound: "Sound",
+    creditBy: "Flute:",
+    artist: "Kiran Baral",
   },
   hi: {
     name: "पृष्ठभूमि बाँसुरी",
@@ -115,5 +122,7 @@ export const FLUTE_COPY = {
     onOpenShort: "MindKshetra खोलने पर धीमे बजती है",
     rule: "श्लोक, सत्र और वीडियो के लिए अपने-आप रुक जाती है, और देखभाल वाले पेज पर कभी नहीं बजती।",
     sound: "ध्वनि",
+    creditBy: "बाँसुरी वादन:",
+    artist: "किरण बराल",
   },
 } as const;
