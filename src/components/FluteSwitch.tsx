@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from "react";
-import { AccessibilityInfo, Animated, Easing, Pressable, StyleSheet, View } from "react-native";
-import { FLUTE_COPY, FLUTE_LEVELS, type FluteLevel } from "@/audio/flute";
+import { AccessibilityInfo, Animated, Easing, Linking, Pressable, StyleSheet, View } from "react-native";
+import { FLUTE_COPY, FLUTE_CREDIT_URL, FLUTE_LEVELS, type FluteLevel } from "@/audio/flute";
 import { Text } from "@/components/Text";
 import { Group, SectionHeading, Segmented, Toggle } from "@/components/ui";
 import { useFlute } from "@/context/FluteContext";
@@ -146,11 +146,27 @@ export function FluteSettings() {
       <Text variant="muted" style={{ marginTop: 10 }} testID="account-flute">
         {c.rule}
       </Text>
+      <Pressable
+        accessibilityRole="link"
+        accessibilityLabel={`${c.creditBy} ${c.artist}`}
+        onPress={() => void Linking.openURL(FLUTE_CREDIT_URL)}
+        style={styles.credit}
+        testID="account-flute-credit"
+      >
+        <Text variant="muted">
+          {c.creditBy} <Text color={colors.brassSoft}>{c.artist}</Text>
+        </Text>
+      </Pressable>
     </>
   );
 }
 
 const styles = StyleSheet.create({
+  credit: {
+    minHeight: 44,
+    justifyContent: "center",
+    alignSelf: "flex-start",
+  },
   switch: {
     width: 44,
     height: 44,

@@ -36,7 +36,7 @@ import {
  *   sessions) sets its own mode each time it starts.
  */
 
-const SOURCE = require("../../assets/audio/flute-bhupali-alaap.m4a");
+const SOURCE = require("../../assets/audio/flute-kiran-baral-krishna-theme.m4a");
 
 /** "Paused for this visit": lasts until the app is closed. */
 let pausedThisVisit = false;
