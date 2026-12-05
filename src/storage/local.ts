@@ -1,4 +1,5 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
+import { setUsageCountsFlag, usageCountsAllowed } from "@/analytics/usage";
 import { normalizeDays } from "@/data/journeys";
 import type { PanchangDay, SadhanaLogEntry } from "@/types";
 
@@ -38,6 +39,12 @@ const KEYS = {
   chartInviteDismissed: "mindkshetra-chart-invite-dismissed",
   /** Unique IST practice days for guest streak (YYYY-MM-DD[]). */
   guestPracticeDays: "mindkshetra-guest-practice-days",
+  /** The last few Gita searches, newest first (this phone only). */
+  recentSearches: "mindkshetra-recent-searches",
+  /** Every IST day with practice on this phone (the record's calendar). */
+  practiceDays: "mindkshetra-practice-days",
+  /** First-party usage counts: "0" when the person turned them off. */
+  usageCounts: "mindkshetra-usage-counts",
 } as const;
 
 export type PendingAstroSave = {
@@ -236,6 +243,8 @@ export async function clearUserLocalState(): Promise<void> {
     KEYS.meditationRun,
     KEYS.milestonesSeen,
     KEYS.japaStats,
+    KEYS.recentSearches,
+    KEYS.practiceDays,
   ]);
   // Journey runs are one key per journey, so they are swept by prefix.
   await clearAllGuestJourneys();
@@ -500,7 +509,8 @@ export async function setStoredPanchang(entry: StoredPanchang): Promise<void> {
   await AsyncStorage.setItem(KEYS.panchangToday, JSON.stringify(entry));
 }
 
-export type JournalDraft = { slokaId: number; text: string; at: number };
+/** slokaId 0: a reflection that belongs to no verse. */
+export type JournalDraft = { slokaId: number; text: string; at: number; kind?: "verse" | "reflection" | "gratitude" | "insight" };
 
 export async function getJournalDrafts(): Promise<JournalDraft[]> {
   const raw = await AsyncStorage.getItem(KEYS.journalDrafts);
@@ -515,10 +525,11 @@ export async function getJournalDrafts(): Promise<JournalDraft[]> {
 
 export async function addJournalDraft(
   slokaId: number,
-  text: string
+  text: string,
+  kind?: JournalDraft["kind"]
 ): Promise<void> {
   const drafts = await getJournalDrafts();
-  drafts.push({ slokaId, text, at: Date.now() });
+  drafts.push({ slokaId, text, at: Date.now(), ...(kind ? { kind } : {}) });
   await AsyncStorage.setItem(KEYS.journalDrafts, JSON.stringify(drafts));
 }
 
@@ -726,6 +737,7 @@ export async function getGuestPracticeDays(): Promise<string[]> {
 export async function recordGuestPracticeDay(
   now = new Date()
 ): Promise<{ days: string[]; current: number }> {
+  void recordPracticeDay(now);
   const today = istDayStamp(now);
   const prev = await getGuestPracticeDays();
   const days = prev.includes(today) ? prev : [...prev, today].sort();
@@ -768,4 +780,78 @@ function addIstDays(isoDay: string, delta: number): string {
 
 export async function clearGuestPracticeDays(): Promise<void> {
   await AsyncStorage.removeItem(KEYS.guestPracticeDays);
+}
+
+
+/* ------------------------------------------------------------- Search */
+
+const RECENT_SEARCH_MAX = 6;
+
+export async function getRecentSearches(): Promise<string[]> {
+  try {
+    const raw = await AsyncStorage.getItem(KEYS.recentSearches);
+    const parsed = raw ? (JSON.parse(raw) as unknown) : [];
+    return Array.isArray(parsed) ? parsed.filter((x): x is string => typeof x === "string").slice(0, RECENT_SEARCH_MAX) : [];
+  } catch {
+    return [];
+  }
+}
+
+export async function addRecentSearch(term: string): Promise<string[]> {
+  const t = term.trim();
+  if (!t) return getRecentSearches();
+  const current = await getRecentSearches();
+  const next = [t, ...current.filter((x) => x.toLowerCase() !== t.toLowerCase())].slice(0, RECENT_SEARCH_MAX);
+  try {
+    await AsyncStorage.setItem(KEYS.recentSearches, JSON.stringify(next));
+  } catch {
+    /* recent searches are a convenience */
+  }
+  return next;
+}
+
+/* ------------------------------------------------------ Practice days */
+
+/** Unique IST days with any practice on this phone, oldest first. */
+export async function getPracticeDays(): Promise<string[]> {
+  const raw = await AsyncStorage.getItem(KEYS.practiceDays);
+  if (!raw) return [];
+  try {
+    const parsed = JSON.parse(raw) as unknown;
+    return Array.isArray(parsed)
+      ? parsed.filter((d): d is string => typeof d === "string" && /^\d{4}-\d{2}-\d{2}$/.test(d)).sort()
+      : [];
+  } catch {
+    return [];
+  }
+}
+
+/** Mark today as practised. Idempotent; keeps about thirteen months. */
+export async function recordPracticeDay(now = new Date()): Promise<void> {
+  const today = istDayStamp(now);
+  const days = await getPracticeDays();
+  if (days.includes(today)) return;
+  const next = [...days, today].sort().slice(-400);
+  await AsyncStorage.setItem(KEYS.practiceDays, JSON.stringify(next));
+}
+
+/* ------------------------------------------------------- Usage counts */
+
+/** Read once at launch; events check the cached value synchronously. */
+export async function loadUsageCounts(): Promise<boolean> {
+  let on = true;
+  try {
+    on = (await AsyncStorage.getItem(KEYS.usageCounts)) !== "0";
+  } catch {
+    on = true;
+  }
+  setUsageCountsFlag(on);
+  return on;
+}
+
+export { usageCountsAllowed };
+
+export async function setUsageCounts(on: boolean): Promise<void> {
+  setUsageCountsFlag(on);
+  await AsyncStorage.setItem(KEYS.usageCounts, on ? "1" : "0");
 }

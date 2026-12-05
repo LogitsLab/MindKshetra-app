@@ -60,6 +60,8 @@ export type ThemeColors = {
   cardEdge: string;
   /** Danger button outline. */
   dangerLine: string;
+  /** Bottom sheets and dialogs. */
+  sheet: string;
 };
 
 export const darkColors: ThemeColors = {
@@ -101,6 +103,7 @@ export const darkColors: ThemeColors = {
   segmentOn: "#1f2e37",
   cardEdge: "rgba(214, 232, 226, 0.07)",
   dangerLine: "rgba(240, 196, 200, 0.35)",
+  sheet: "#121c23",
 };
 
 export const lightColors: ThemeColors = {
@@ -142,6 +145,7 @@ export const lightColors: ThemeColors = {
   segmentOn: "#ffffff",
   cardEdge: "rgba(74, 56, 24, 0.09)",
   dangerLine: "rgba(159, 18, 57, 0.28)",
+  sheet: "#fffcf7",
 };
 
 /** Primary button fill (top → bottom), the same in both themes. */

@@ -1,5 +1,5 @@
 appId: app.mindkshetra.mobile
-name: Four tabs and Madhav
+name: Five tabs, You, and Ask Madhav
 tags:
   - core
 ---
@@ -12,24 +12,41 @@ tags:
         id: onboarding-continue
     file: ../helpers/complete-onboarding.yaml
 - tapOn:
+    id: tab-gita
+- assertVisible:
+    id: screen-explore
+- tapOn:
+    id: tab-madhav
+- assertVisible:
+    id: screen-madhav-tab
+- tapOn:
     id: tab-practise
 - assertVisible:
     id: screen-practise
 - tapOn:
-    id: tab-path
-- assertVisible:
-    id: screen-path
-- tapOn:
-    id: tab-profile
-- assertVisible:
-    id: screen-profile
+    id: tab-jyotish
+# Charts pause (AstroDown) when the ephemeris check fails; either is correct.
+- extendedWaitUntil:
+    visible:
+      id: "screen-astrology|screen-jyotish-down"
+    timeout: 20000
 - tapOn:
     id: tab-home
 - assertVisible:
     id: screen-home
 - tapOn:
+    id: you-avatar
+- extendedWaitUntil:
+    visible:
+      id: "screen-you|screen-you-guest"
+    timeout: 10000
+- tapOn:
+    id: nav-back
+- assertVisible:
+    id: screen-home
+# The first tap on Ask Madhav opens the greeting card; a second opens the chat.
+- tapOn:
     id: madhav-fab
-# D3: the first tap opens the greeting card; a second tap opens the chat.
 - assertVisible:
     id: madhav-card
 - tapOn:

@@ -1,0 +1,45 @@
+appId: app.mindkshetra.mobile
+name: Jyotish for everyone - Panchang and the daily horoscope
+tags:
+  - core
+---
+- launchApp
+- runFlow:
+    file: ../helpers/wait-for-app.yaml
+- runFlow:
+    when:
+      visible:
+        id: onboarding-continue
+    file: ../helpers/complete-onboarding.yaml
+- tapOn:
+    id: tab-jyotish
+- extendedWaitUntil:
+    visible:
+      id: "screen-astrology|screen-jyotish-down"
+    timeout: 20000
+- runFlow:
+    when:
+      visible:
+        id: screen-astrology
+    commands:
+      - tapOn:
+          id: jyotish-sky
+      - extendedWaitUntil:
+          visible:
+            id: screen-panchang
+          timeout: 20000
+      - tapOn:
+          id: nav-back
+      - scrollUntilVisible:
+          element:
+            id: jyotish-horoscope
+          direction: DOWN
+          timeout: 10000
+      - tapOn:
+          id: jyotish-horoscope
+      - assertVisible:
+          id: screen-horoscope
+      - tapOn:
+          id: horoscope-sign-cancer
+      - assertVisible:
+          id: horoscope-own-chart

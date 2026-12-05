@@ -1,5 +1,5 @@
 appId: app.mindkshetra.mobile
-name: Home opens daily practice
+name: Practice tab to the daily practice
 tags:
   - core
 ---
@@ -13,6 +13,13 @@ tags:
     file: ../helpers/complete-onboarding.yaml
 - tapOn:
     id: tab-practise
+- assertVisible:
+    id: screen-practise
+- scrollUntilVisible:
+    element:
+      id: home-practice-sadhana
+    direction: DOWN
+    timeout: 10000
 - tapOn:
     id: home-practice-sadhana
 - assertVisible:

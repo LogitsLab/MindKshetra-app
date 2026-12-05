@@ -1,4 +1,5 @@
 import { apiFetch, getApiUrl } from "@/api/client";
+import { usageCountsAllowed } from "@/analytics/usage";
 import type { Milestone } from "@/data/milestones";
 import type {
   AstrologyMember,
@@ -195,6 +196,9 @@ export const userApi = {
       }),
     });
   },
+  /** Remove one journal entry (members; the owner only). */
+  deleteJournal: (id: number | string) =>
+    apiFetch<{ ok: boolean }>(`/api/journal/${id}`, { method: "DELETE" }),
   /** Thin wrapper — 503 when COMMUNITY_REPORTS_ENABLED is paused. */
   report: (contentType: string, contentId: string, reason?: string) =>
     apiFetch<{ ok: boolean }>("/api/report", {
@@ -371,8 +375,10 @@ export const votdApi = {
 
 export const eventsApi = {
   /** Fire-and-forget; callers must never await this on a user-facing path. */
-  send: (name: string, props?: Record<string, unknown>) =>
-    apiFetch<{ ok: boolean }>("/api/events", {
+  send: (name: string, props?: Record<string, unknown>, opts?: { essential?: boolean }) =>
+    !opts?.essential && !usageCountsAllowed()
+      ? Promise.resolve({ ok: false })
+      : apiFetch<{ ok: boolean }>("/api/events", {
       method: "POST",
       body: JSON.stringify(props ? { name, props } : { name }),
     }).catch(() => ({ ok: false })),
@@ -576,6 +582,11 @@ export const panchangApi = {
     const q = coordQuery(at);
     return apiFetch<PanchangDay>(`/api/panchang${q ? `?${q}` : ""}`);
   },
+  /** Any one day (YYYY-MM-DD), for the same city as today's view. */
+  day: (date: string, at?: { lat: number; lng: number } | null) => {
+    const q = [`date=${encodeURIComponent(date)}`, coordQuery(at)].filter(Boolean).join("&");
+    return apiFetch<PanchangDay>(`/api/panchang?${q}`);
+  },
   /** Month calendar — `month` as YYYY-MM, for the same city as the day view. */
   calendar: (month: string, at?: { lat: number; lng: number } | null) =>
     apiFetch<{
@@ -584,13 +595,23 @@ export const panchangApi = {
       days: Array<{
         date: string;
         tithi: string;
+        tithiIndex?: number;
         nakshatra: string;
         vaar: string;
         isEkadashi?: boolean;
         isPurnima?: boolean;
         isAmavasya?: boolean;
       }>;
-      observances: Array<{ date: string; name: string; kind?: string }>;
+      /** The server names each one in `label` ("Shukla Ekadashi", "Gita Jayanti"). */
+      observances: Array<{
+        date: string;
+        kind?: "ekadashi" | "purnima" | "amavasya" | "sankranti" | "festival" | string;
+        label?: string;
+        /** Older payloads. */
+        name?: string;
+        festivalId?: string;
+        verseRef?: string;
+      }>;
     }>(
       `/api/panchang/calendar?month=${encodeURIComponent(month)}${at ? `&${coordQuery(at)}` : ""}`
     ),
@@ -603,6 +624,7 @@ export const profileApi = {
         handle: string;
         display_name: string | null;
         bio: string | null;
+        avatar_key?: string | null;
         is_public: boolean;
       } | null;
     }>("/api/profile"),
@@ -610,6 +632,7 @@ export const profileApi = {
     handle: string;
     displayName?: string;
     bio?: string;
+    avatarKey?: string;
     isPublic?: boolean;
   }) =>
     apiFetch<{ profile: unknown }>("/api/profile", {
@@ -771,6 +794,12 @@ export const astrologyApi = {
     apiFetch<{ member: AstrologyMember }>(`/api/astrology/members/${id}`),
   deleteMember: (id: string) =>
     apiFetch<{ ok: boolean }>(`/api/astrology/members/${id}`, { method: "DELETE" }),
+  /** Edit birth details; the chart and its reading are prepared again. */
+  updateMember: (id: string, body: Record<string, unknown>) =>
+    apiFetch<{ member: AstrologyMember }>(`/api/astrology/members/${id}`, {
+      method: "PATCH",
+      body: JSON.stringify(body),
+    }),
   chart: (id: string) =>
     apiFetch<{ chart: Record<string, unknown> }>(`/api/astrology/members/${id}/chart`),
   practiceCard: (memberId: string) =>

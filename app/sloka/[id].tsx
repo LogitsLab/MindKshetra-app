@@ -1,108 +1,108 @@
-import React, { useEffect, useMemo, useRef, useState } from "react";
-import {
-  ActivityIndicator,
-  Pressable,
-  Share,
-  StyleSheet,
-  TextInput,
-  View,
-  type LayoutChangeEvent,
-} from "react-native";
-import { useLocalSearchParams, useRouter } from "expo-router";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
+import React, { useEffect, useMemo, useState } from "react";
+import { ActivityIndicator, Image, Pressable, StyleSheet, View } from "react-native";
+import { useLocalSearchParams, useRouter, type Href } from "expo-router";
 import * as Haptics from "expo-haptics";
-import Svg, { Path } from "react-native-svg";
+import { activateKeepAwakeAsync, deactivateKeepAwake } from "expo-keep-awake";
+import { Page, TopBar } from "@/components/Page";
 import { Screen } from "@/components/Screen";
-import { KeyboardFormScroll, multilineInputProps } from "@/components/KeyboardForm";
-import type { KeyboardAwareScrollViewRef } from "react-native-keyboard-controller";
 import { Text } from "@/components/Text";
 import { Button } from "@/components/Button";
-import { Panel } from "@/components/Panel";
-import { Rise } from "@/components/Rise";
-import { SpeakButton } from "@/components/SpeakButton";
-import { BackButton } from "@/components/ScreenHeader";
-import { EmptyState } from "@/components/SlokaCard";
+import { RecitationBar } from "@/components/RecitationBar";
 import { VerseReflections } from "@/components/VerseReflections";
+import { NotificationPrompt, maybeShowNotificationPrompt } from "@/components/NotificationPrompt";
+import { ReadingSettingsSheet } from "@/components/gita/ReadingSettingsSheet";
+import { ShareVerseSheet } from "@/components/gita/ShareVerseSheet";
 import {
-  NotificationPrompt,
-  maybeShowNotificationPrompt,
-} from "@/components/NotificationPrompt";
-import { contentApi, eventsApi, progressApi, userApi } from "@/api/endpoints";
-import { getApiUrl } from "@/api/client";
+  Banner,
+  Chip,
+  ChipWrap,
+  ErrorState,
+  IconButton,
+  Segmented,
+  SectionHeading,
+  TextLink,
+} from "@/components/ui";
+import { contentApi, progressApi, userApi } from "@/api/endpoints";
 import { stopNarration } from "@/audio/narration";
 import { useAuth } from "@/context/AuthContext";
 import { useLanguage } from "@/context/LanguageContext";
 import { useMadhav } from "@/context/MadhavContext";
 import { useTheme } from "@/context/ThemeContext";
 import { bhashyaCompareFor } from "@/data/bhashyaCompare";
-import { chapterTitle, getChapterMeta } from "@/data/chapters";
+import { getChapterMeta } from "@/data/chapters";
 import { plainWordsFor } from "@/data/plainWords";
-import { usePanchang } from "@/hooks/usePanchang";
-import * as Sharing from "expo-sharing";
 import { bumpFocusVersion } from "@/hooks/useFocusRefresh";
+import { usePanchang } from "@/hooks/usePanchang";
+import { useReadingPrefs } from "@/hooks/useReadingPrefs";
+import { useNum, useTr } from "@/hooks/useYou";
 import {
-  addJournalDraft,
   cacheVerse,
   getCachedVerse,
-  getGuestProgress,
   markGuestComplete,
   queuePendingProgress,
   setGuestCursor,
-  unmarkGuestComplete,
 } from "@/storage/local";
-import { radii, spacing } from "@/theme/tokens";
+import { images } from "@/theme/assets";
 import type { Sloka } from "@/types";
-import {
-  cleanCommentary,
-  hasCommentary,
-  splitVerseLines,
-} from "@/utils/verseDisplay";
+import { cleanCommentary, hasCommentary, splitVerseLines, verseGloss } from "@/utils/verseDisplay";
 
+type Tab = "meaning" | "words" | "commentary" | "story";
+
+/** word_meanings arrives as an object (or, from older rows, a JSON-ish string). */
+function wordPairs(raw: unknown): [string, string][] {
+  if (!raw) return [];
+  if (typeof raw === "object") {
+    return Object.entries(raw as Record<string, unknown>)
+      .filter(([, v]) => typeof v === "string" && v.trim())
+      .map(([k, v]) => [k, String(v)]);
+  }
+  if (typeof raw === "string") {
+    try {
+      return wordPairs(JSON.parse(raw.replace(/'/g, '"')));
+    } catch {
+      return [];
+    }
+  }
+  return [];
+}
+
+/**
+ * A verse (design v3, board Verse): the Sanskrit, its transliteration and a
+ * translation as the reader chose them, the recitation, then Meaning, Words,
+ * Commentary and Story. Previous, Next and Ask Madhav about this verse are
+ * docked at the foot; the bookmark and reading settings sit at the top.
+ */
 export default function SlokaScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const slokaId = Number(id);
   const router = useRouter();
-  const insets = useSafeAreaInsets();
   const { colors } = useTheme();
-  const { lang, t } = useLanguage();
-  const { isSignedIn } = useAuth();
+  const { lang } = useLanguage();
+  const tr = useTr();
+  const n = useNum();
+  const L = lang === "hi" ? "hi" : "en";
+  const { isSignedIn, isAnonymous } = useAuth();
   const { askAboutVerse, setVerseContext } = useMadhav();
+  const { panchang } = usePanchang();
+  const { prefs } = useReadingPrefs();
   const [sloka, setSloka] = useState<Sloka | null>(null);
-  const [story, setStory] = useState<string | null>(null);
-  const [storyLoading, setStoryLoading] = useState(false);
-  const [storyGenerating, setStoryGenerating] = useState(false);
-  const [storyError, setStoryError] = useState(false);
-  const [storyLang, setStoryLang] = useState<"en" | "hi">(
-    lang === "hi" ? "hi" : "en"
-  );
   const [prev, setPrev] = useState<Sloka | null>(null);
   const [next, setNext] = useState<Sloka | null>(null);
+  const [related, setRelated] = useState<Sloka[]>([]);
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-  const [showingOfflineCopy, setShowingOfflineCopy] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const [offlineCopy, setOfflineCopy] = useState(false);
   const [favorited, setFavorited] = useState(false);
-  const [journal, setJournal] = useState("");
-  const [showJournal, setShowJournal] = useState(false);
-  const [journalNotice, setJournalNotice] = useState<string | null>(null);
-  const [journalBusy, setJournalBusy] = useState(false);
-  const [savedJournalId, setSavedJournalId] = useState<number | null>(null);
-  const [storiesBusy, setStoriesBusy] = useState(false);
-  const { panchang } = usePanchang();
-  const [progressNotice, setProgressNotice] = useState<string | null>(null);
-  const [verseComplete, setVerseComplete] = useState(false);
-  const [notifPromptVisible, setNotifPromptVisible] = useState(false);
-  const scrollRef = useRef<KeyboardAwareScrollViewRef>(null);
-  const journalY = useRef(0);
-  const pendingJournalScroll = useRef(false);
+  const [tab, setTab] = useState<Tab>("meaning");
+  const [story, setStory] = useState<string | null>(null);
+  const [storyState, setStoryState] = useState<"idle" | "loading" | "writing" | "failed">("idle");
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [shareOpen, setShareOpen] = useState(false);
+  const [notifPrompt, setNotifPrompt] = useState(false);
+  const [reload, setReload] = useState(0);
+  const member = Boolean(isSignedIn && !isAnonymous);
 
-  const offerNotifications = () => {
-    void maybeShowNotificationPrompt().then((show) => {
-      if (show) setNotifPromptVisible(true);
-    });
-  };
-
-  // Grounds Madhav on this verse while the screen is mounted. Madhav opens
-  // as a modal over it, so this must not clear on blur.
+  // Grounds Madhav on this verse while it is open (Madhav opens over it).
   useEffect(() => {
     setVerseContext(slokaId);
     return () => {
@@ -112,72 +112,18 @@ export default function SlokaScreen() {
   }, [slokaId, setVerseContext]);
 
   useEffect(() => {
-    setStoryLang(lang === "hi" ? "hi" : "en");
-  }, [lang]);
-
-  // Action feedback sits above the fold — clear it so a prior verse's notice
-  // doesn't linger, and auto-dismiss so it doesn't block the verse.
-  useEffect(() => {
-    setProgressNotice(null);
-    setJournalNotice(null);
-    setSavedJournalId(null);
-  }, [slokaId]);
-
-  useEffect(() => {
-    if (!progressNotice) return;
-    const timer = setTimeout(() => setProgressNotice(null), 3500);
-    return () => clearTimeout(timer);
-  }, [progressNotice]);
-
-  useEffect(() => {
-    if (!journalNotice) return;
-    const timer = setTimeout(() => setJournalNotice(null), 3500);
-    return () => clearTimeout(timer);
-  }, [journalNotice]);
-
-  useEffect(() => {
-    if (!isSignedIn) {
-      setFavorited(false);
-      return;
-    }
-    let alive = true;
-    userApi
-      .favoriteStatus(slokaId)
-      .then((r) => {
-        if (alive) setFavorited(Boolean(r.saved));
-      })
-      .catch(() => undefined);
+    if (!prefs.keepAwake) return;
+    void activateKeepAwakeAsync("verse").catch(() => undefined);
     return () => {
-      alive = false;
+      void deactivateKeepAwake("verse");
     };
-  }, [slokaId, isSignedIn]);
-
-  useEffect(() => {
-    let alive = true;
-    setVerseComplete(false);
-    (async () => {
-      try {
-        const data = isSignedIn
-          ? await progressApi.get()
-          : await getGuestProgress();
-        if (alive) {
-          setVerseComplete((data.completed ?? []).includes(slokaId));
-        }
-      } catch {
-        /* ignore — tick still works optimistically */
-      }
-    })();
-    return () => {
-      alive = false;
-    };
-  }, [slokaId, isSignedIn]);
+  }, [prefs.keepAwake]);
 
   useEffect(() => {
     let alive = true;
     setLoading(true);
-    setError(null);
-    setPrev(null);
-    setNext(null);
+    setFailed(false);
+    setTab(prefs.open === "commentary" ? "commentary" : "meaning");
     (async () => {
       const cached = await getCachedVerse<Sloka>(slokaId);
       if (cached && alive) setSloka(cached);
@@ -185,11 +131,12 @@ export default function SlokaScreen() {
         const data = await contentApi.sloka(slokaId);
         if (!alive) return;
         setSloka(data);
-        setShowingOfflineCopy(false);
+        setOfflineCopy(false);
         await cacheVerse(slokaId, data);
-      } catch (e) {
-        if (alive && !cached) setError((e as Error).message);
-        if (alive && cached) setShowingOfflineCopy(true);
+      } catch {
+        if (!alive) return;
+        if (cached) setOfflineCopy(true);
+        else setFailed(true);
       } finally {
         if (alive) setLoading(false);
       }
@@ -197,272 +144,146 @@ export default function SlokaScreen() {
     return () => {
       alive = false;
     };
-  }, [slokaId]);
+  }, [slokaId, reload]);
 
+  useEffect(() => {
+    if (!member) {
+      setFavorited(false);
+      return;
+    }
+    let alive = true;
+    userApi
+      .favoriteStatus(slokaId)
+      .then((r) => alive && setFavorited(Boolean(r.saved)))
+      .catch(() => undefined);
+    return () => {
+      alive = false;
+    };
+  }, [slokaId, member]);
+
+  // Reading here moves the reading cursor; neighbours for Previous and Next.
   useEffect(() => {
     if (!sloka) return;
     void setGuestCursor(sloka.chapter, sloka.verse_number);
-    if (isSignedIn) {
-      progressApi.setCursor(sloka.id).catch(() => undefined);
-    }
+    if (isSignedIn) progressApi.setCursor(sloka.id).catch(() => undefined);
     bumpFocusVersion("progress");
-
     let alive = true;
     contentApi
       .slokas({ chapter: sloka.chapter, limit: 200 })
       .then(({ slokas: list }) => {
         if (!alive) return;
-        const sorted = [...list].sort(
-          (a, b) => a.verse_number - b.verse_number
-        );
-        const idx = sorted.findIndex((s) => s.id === sloka.id);
-        setPrev(idx > 0 ? sorted[idx - 1] : null);
-        setNext(
-          idx >= 0 && idx < sorted.length - 1 ? sorted[idx + 1] : null
-        );
+        const sorted = [...list].sort((a, b) => a.verse_number - b.verse_number);
+        const i = sorted.findIndex((s) => s.id === sloka.id);
+        setPrev(i > 0 ? sorted[i - 1] : null);
+        setNext(i >= 0 && i < sorted.length - 1 ? sorted[i + 1] : null);
       })
       .catch(() => undefined);
+    // Related: verses that share this one's first theme.
+    const tag = (Array.isArray(sloka.tags) ? sloka.tags : [])[0];
+    if (tag) {
+      contentApi
+        .searchVerses(tag.replace(/_/g, " "))
+        .then((r) => {
+          if (alive) setRelated(r.results.filter((s) => s.id !== sloka.id).slice(0, 3));
+        })
+        .catch(() => undefined);
+    } else {
+      setRelated([]);
+    }
     return () => {
       alive = false;
     };
   }, [sloka, isSignedIn]);
 
+  // The story loads when its tab opens (it may be written on first visit).
   useEffect(() => {
-    if (!sloka) return;
+    if (!sloka || tab !== "story" || story != null || storyState === "loading") return;
     let alive = true;
-    setStory(null);
-    setStoryError(false);
-    setStoryLoading(true);
-    // A cold first visit lazily generates server-side; cap the wait so a hung
-    // request surfaces a retry state instead of spinning forever. Pregenerated
-    // stories return well within this.
-    const timeout = new Promise<never>((_, reject) =>
-      setTimeout(() => reject(new Error("story-timeout")), 30_000)
-    );
-    Promise.race([contentApi.story(sloka.id, storyLang), timeout])
+    setStoryState("loading");
+    const timeout = new Promise<never>((_, reject) => setTimeout(() => reject(new Error("timeout")), 30_000));
+    Promise.race([contentApi.story(sloka.id, L), timeout])
       .then((r) => {
         if (!alive) return;
-        setStory(r.story?.trim() || null);
-        setStoryError(false);
+        setStory(r.story?.trim() || "");
+        setStoryState("idle");
       })
-      .catch(() => {
-        if (alive) {
-          setStory(null);
-          setStoryError(true);
-        }
-      })
-      .finally(() => {
-        if (alive) setStoryLoading(false);
-      });
+      .catch(() => alive && setStoryState("failed"));
     return () => {
       alive = false;
     };
-  }, [sloka, storyLang]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [sloka, tab, L]);
 
-  async function generateStory(regenerate = false) {
-    if (!sloka || storyGenerating) return;
-    setStoryGenerating(true);
-    setStoryError(false);
+  useEffect(() => {
+    setStory(null);
+    setStoryState("idle");
+  }, [slokaId, L]);
+
+  const writeStory = async () => {
+    if (!sloka) return;
+    setStoryState("writing");
     try {
-      const r = await contentApi.generateStory(sloka.id, storyLang, regenerate);
-      setStory(r.story?.trim() || null);
+      const r = await contentApi.generateStory(sloka.id, L, false);
+      setStory(r.story?.trim() || "");
+      setStoryState("idle");
     } catch {
-      setStory(null);
-      setStoryError(true);
-    } finally {
-      setStoryGenerating(false);
+      setStoryState("failed");
     }
-  }
+  };
 
-  const chapterMeta = useMemo(
-    () => (sloka ? getChapterMeta(sloka.chapter) : undefined),
-    [sloka]
-  );
+  const chapterMeta = useMemo(() => (sloka ? getChapterMeta(sloka.chapter) : undefined), [sloka]);
 
   if (loading && !sloka) {
     return (
-      <Screen testID="screen-sloka" atmosphere="strong">
-        <View
-          accessible
-          accessibilityLabel={lang === "hi" ? "श्लोक लोड हो रहा है" : "Loading verse"}
-          testID="sloka-loading"
-          style={styles.centeredState}
-        >
+      <Screen testID="screen-sloka" padded={false}>
+        <View style={{ paddingHorizontal: 20, paddingTop: 12 }}>
+          <TopBar fallback={"/(tabs)/explore" as Href} />
+        </View>
+        <View testID="sloka-loading" style={styles.center}>
           <ActivityIndicator color={colors.brass} />
-          <Text variant="muted" style={{ marginTop: spacing.md }}>
-            {lang === "hi" ? "श्लोक लोड हो रहा है…" : "Loading verse…"}
-          </Text>
         </View>
       </Screen>
     );
   }
 
-  if (error || !sloka) {
+  if (failed || !sloka) {
     return (
-      <Screen testID="screen-sloka" atmosphere="strong">
-        <View style={styles.stateHeader}>
-          <BackButton fallback="/(tabs)/explore" />
-        </View>
-        <View testID="sloka-error" style={styles.centeredState}>
-          <EmptyState
-            title={lang === "hi" ? "श्लोक नहीं मिला" : "Verse not found"}
-            body={
-              error ??
-              (lang === "hi" ? "श्लोक उपलब्ध नहीं है" : "Verse missing")
-            }
+      <Page testID="screen-sloka" fallback={"/(tabs)/explore" as Href}>
+        <View testID="sloka-error" style={{ marginTop: 80 }}>
+          <ErrorState
+            title={tr("Couldn’t load this", "यह लोड नहीं हो सका")}
+            body={tr(
+              "Something went quiet on our side. Your saved things are safe; trying again is usually enough.",
+              "हमारी ओर कुछ रुक गया। आपकी सहेजी चीज़ें सुरक्षित हैं; प्रायः फिर कोशिश करना पर्याप्त है।"
+            )}
+            retryLabel={tr("Try again", "फिर कोशिश करें")}
+            onRetry={() => setReload((k) => k + 1)}
           />
         </View>
-      </Screen>
+      </Page>
     );
   }
 
-  const translation =
-    lang === "hi" ? sloka.hindi_translation : sloka.english_translation;
-  const preferredMeaning =
-    lang === "hi" ? sloka.hindi_meaning : sloka.english_meaning;
-  const otherMeaning =
-    lang === "hi" ? sloka.english_meaning : sloka.hindi_meaning;
-  const commentary = hasCommentary(preferredMeaning)
-    ? cleanCommentary(preferredMeaning!)
-    : "";
-  const otherLangHasCommentary = hasCommentary(otherMeaning);
+  const ref = `${sloka.chapter}.${sloka.verse_number}`;
+  const translationPref = prefs.translation ?? L;
+  const plain = plainWordsFor(sloka.chapter, sloka.verse_number, L);
+  const commentaryRaw = L === "hi" ? sloka.hindi_meaning : sloka.english_meaning;
+  const commentary = hasCommentary(commentaryRaw) ? cleanCommentary(commentaryRaw!) : "";
+  const translationText = L === "hi" ? sloka.hindi_translation : sloka.english_translation;
+  // Settings › How verses open: plain words first, or the translation itself.
+  const meaning =
+    prefs.open === "meaning"
+      ? translationText || plain || commentary.split(/\n\n+/)[0]
+      : plain || commentary.split(/\n\n+/)[0] || translationText;
+  const voices = bhashyaCompareFor(sloka.chapter, sloka.verse_number, L);
+  const words = wordPairs(sloka.word_meanings);
   const sanskritLines = splitVerseLines(sloka.sanskrit_devanagari);
   const iastLines = splitVerseLines(sloka.transliteration_iast);
-  const chTitle = chapterTitle(chapterMeta, lang === "hi" ? "hi" : "en");
-  const progressLabel = chapterMeta?.verses_count
-    ? t("verseOfChapter")
-        .replace("{n}", String(sloka.verse_number))
-        .replace("{total}", String(chapterMeta.verses_count))
-    : null;
-  const ref = `${sloka.chapter}.${sloka.verse_number}`;
-  const plain = plainWordsFor(sloka.chapter, sloka.verse_number, lang);
-  const compareVoices = bhashyaCompareFor(
-    sloka.chapter,
-    sloka.verse_number,
-    lang === "hi" ? "hi" : "en"
-  );
+  const gloss = verseGloss(sloka, L, plain);
 
-  const shareStoriesCard = async () => {
-    if (storiesBusy) return;
-    setStoriesBusy(true);
-    try {
-      const params = new URLSearchParams({ format: "stories" });
-      const nak = panchang?.nakshatra?.trim();
-      if (nak) params.set("nakshatra", nak);
-      const url = `${getApiUrl()}/api/og/verse/${sloka.id}?${params.toString()}`;
-      const FileSystem = await import("expo-file-system/legacy");
-      const dest = `${FileSystem.cacheDirectory}mindkshetra-stories-${sloka.id}.png`;
-      const downloaded = await FileSystem.downloadAsync(url, dest);
-      const canShare = await Sharing.isAvailableAsync();
-      if (!canShare) {
-        await Share.share({
-          message: `${ref}\n${translation ?? ""}\n${getApiUrl()}/sloka/${sloka.id}`,
-          url: downloaded.uri,
-        });
-      } else {
-        await Sharing.shareAsync(downloaded.uri, {
-          mimeType: "image/png",
-          dialogTitle: t("shareStoriesCard"),
-        });
-      }
-      void eventsApi.send("share_card", {
-        method: "stories",
-        slokaId: sloka.id,
-      });
-    } catch {
-      /* fail soft — text share still available */
-    } finally {
-      setStoriesBusy(false);
-    }
-  };
-
-  const toggleComplete = async () => {
-    const next = !verseComplete;
-    setVerseComplete(next);
-    void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-
-    if (next) {
-      await markGuestComplete(sloka.id);
-      if (isSignedIn) {
-        try {
-          await progressApi.complete(sloka.id, true);
-          setProgressNotice(
-            lang === "hi"
-              ? "प्रगति खाते में सहेजी गई।"
-              : "Progress saved to your account."
-          );
-        } catch {
-          await queuePendingProgress(sloka.id);
-          setProgressNotice(
-            lang === "hi"
-              ? "डिवाइस पर कतार में है — ऑनलाइन होने पर खाते से सिंक होगा।"
-              : "Queued on this device — it will sync to your account when online."
-          );
-        }
-      } else {
-        setProgressNotice(
-          lang === "hi"
-            ? "प्रगति अभी इसी डिवाइस पर सहेजी गई।"
-            : "Progress saved on this device for now."
-        );
-      }
-      bumpFocusVersion("progress");
-      void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-      offerNotifications();
-      return;
-    }
-
-    await unmarkGuestComplete(sloka.id);
-    if (isSignedIn) {
-      try {
-        await progressApi.complete(sloka.id, false);
-        setProgressNotice(
-          lang === "hi"
-            ? "पूर्ण चिह्न हटाया गया।"
-            : "Marked not done — progress reset for this verse."
-        );
-      } catch {
-        setVerseComplete(true);
-        await markGuestComplete(sloka.id);
-        setProgressNotice(
-          lang === "hi"
-            ? "रीसेट नहीं हो सका — बाद में फिर कोशिश करें।"
-            : "Couldn’t reset just now — try again shortly."
-        );
-        return;
-      }
-    } else {
-      setProgressNotice(
-        lang === "hi"
-          ? "पूर्ण चिह्न हटाया गया।"
-          : "Marked not done on this device."
-      );
-    }
-    bumpFocusVersion("progress");
-  };
-
-  const scrollToJournal = (y: number) => {
-    journalY.current = y;
-    scrollRef.current?.scrollTo({
-      y: Math.max(0, y - spacing.md),
-      animated: true,
-    });
-  };
-
-  const openJournal = () => {
-    void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-    if (showJournal) {
-      setShowJournal(false);
-      pendingJournalScroll.current = false;
-      return;
-    }
-    pendingJournalScroll.current = true;
-    setShowJournal(true);
-  };
-
-  const toggleFavorite = async () => {
-    if (!isSignedIn) {
-      router.push("/account");
+  const toggleSave = async () => {
+    if (!member) {
+      router.push("/sign-in");
       return;
     }
     const nextFav = !favorited;
@@ -472,879 +293,315 @@ export default function SlokaScreen() {
       if (nextFav) await userApi.addFavorite(sloka.id);
       else await userApi.removeFavorite(sloka.id);
       bumpFocusVersion("favorites");
-      if (nextFav) offerNotifications();
+      if (nextFav) {
+        void maybeShowNotificationPrompt().then((show) => show && setNotifPrompt(true));
+      }
     } catch {
       setFavorited(!nextFav);
     }
   };
 
-  return (
-    <Screen testID="screen-sloka" padded={false} atmosphere="strong">
-      <View style={[styles.topBar, { paddingTop: spacing.sm }]}>
-        <BackButton fallback={`/(tabs)/explore/${sloka.chapter}`} />
-        <Text
-          variant="eyebrow"
-          color={colors.textMuted}
-          testID="sloka-citation"
-          style={styles.topCitation}
-        >
-          BG {ref}
+  /** Moving on marks this verse read (and syncs it when signed in). */
+  const markRead = async () => {
+    await markGuestComplete(sloka.id);
+    if (isSignedIn) {
+      try {
+        await progressApi.complete(sloka.id, true);
+      } catch {
+        await queuePendingProgress(sloka.id);
+      }
+    }
+    bumpFocusVersion("progress");
+  };
+
+  const goNext = () => {
+    void markRead();
+    stopNarration();
+    if (next) router.replace(`/sloka/${next.id}`);
+    else router.replace(`/(tabs)/explore/${Math.min(18, sloka.chapter + 1)}` as Href);
+  };
+
+  const askVerse = () => {
+    stopNarration();
+    askAboutVerse(
+      sloka.id,
+      L === "hi"
+        ? `श्लोक ${ref} के बारे में मुझे समझाइए — आज मेरे जीवन में इसका क्या अर्थ हो सकता है?`
+        : `Help me understand verse ${ref} — what might it mean for my life right now?`
+    );
+    router.push("/madhav?mode=new");
+  };
+
+  const tabs: { value: Tab; label: string }[] = [
+    { value: "meaning", label: tr("Meaning", "अर्थ") },
+    { value: "words", label: tr("Words", "शब्द") },
+    { value: "commentary", label: tr("Commentary", "टीका") },
+    { value: "story", label: tr("Story", "कथा") },
+  ];
+
+  const header = (
+    <View style={styles.top}>
+      <IconButton
+        testID="nav-back"
+        icon="chevronLeft"
+        label={tr("Back", "वापस")}
+        onPress={() => (router.canGoBack() ? router.back() : router.replace(`/(tabs)/explore/${sloka.chapter}` as Href))}
+      />
+      <View style={{ flex: 1, alignItems: "center" }}>
+        <Text testID="sloka-citation" style={{ fontFamily: "Sora_600SemiBold", fontSize: 16, lineHeight: 22 }}>
+          {n(ref)}
         </Text>
-        <View style={{ width: 40 }} />
+        {chapterMeta ? (
+          <Text variant="muted">
+            {tr(
+              `Chapter ${sloka.chapter} · ${sloka.verse_number} of ${chapterMeta.verses_count}`,
+              `अध्याय ${n(sloka.chapter)} · ${n(chapterMeta.verses_count)} में ${n(sloka.verse_number)}`
+            )}
+          </Text>
+        ) : null}
       </View>
+      <IconButton icon="textSize" label={tr("Reading settings", "पठन सेटिंग्स")} onPress={() => setSettingsOpen(true)} />
+      <IconButton
+        testID="sloka-favorite"
+        icon="bookmark"
+        selected={favorited}
+        label={favorited ? tr("Saved", "सहेजा गया") : tr("Save verse", "श्लोक सहेजें")}
+        onPress={() => void toggleSave()}
+      />
+    </View>
+  );
 
-      {progressNotice || journalNotice ? (
-        <View style={styles.actionNotices} accessibilityLiveRegion="polite">
-          {progressNotice ? (
-            <Pressable
-              accessibilityRole="alert"
-              testID="sloka-progress-notice"
-              onPress={() => setProgressNotice(null)}
-              style={styles.actionNotice}
-            >
-              <Panel>
-                <Text variant="soft" color={colors.brassSoft}>
-                  {progressNotice}
-                </Text>
-              </Panel>
-            </Pressable>
-          ) : null}
-          {journalNotice ? (
-            <Pressable
-              accessibilityRole="button"
-              testID="sloka-journal-notice"
-              onPress={() => {
-                setJournalNotice(null);
-                if (!isSignedIn) router.push("/account");
-              }}
-              style={styles.actionNotice}
-            >
-              <Panel>
-                <Text variant="soft" color={colors.brassSoft}>
-                  {journalNotice}
-                </Text>
-              </Panel>
-            </Pressable>
-          ) : null}
-        </View>
-      ) : null}
-
-      <KeyboardFormScroll
-        ref={scrollRef}
-        testID="sloka-scroll"
-        showsVerticalScrollIndicator={false}
-        contentContainerStyle={[
-          styles.content,
-          { paddingBottom: insets.bottom + spacing.xxl },
-        ]}
-      >
-        {showingOfflineCopy ? (
-          <View
-            accessibilityRole="alert"
-            testID="sloka-offline-copy"
-            style={[styles.offlineBadge, { borderColor: colors.line }]}
+  const dock = (
+        <View style={styles.dock}>
+          <Pressable
+            testID="sloka-ask-madhav"
+            accessibilityRole="button"
+            accessibilityLabel={tr("Ask Madhav about this verse", "इस श्लोक पर माधव से पूछें")}
+            onPress={askVerse}
+            style={({ pressed }) => [styles.madhav, { borderColor: colors.brass, opacity: pressed ? 0.85 : 1 }]}
           >
-            <Text variant="muted" color={colors.brassSoft}>
-              {lang === "hi" ? "ऑफ़लाइन प्रति" : "Offline copy"}
-            </Text>
+            <Image source={images.madhavPortrait} style={styles.madhavImg} />
+          </Pressable>
+          <IconButton
+            icon="chevronLeft"
+            label={prev ? tr(`Previous verse ${prev.chapter}.${prev.verse_number}`, `पिछला श्लोक ${n(`${prev.chapter}.${prev.verse_number}`)}`) : tr("Previous verse", "पिछला श्लोक")}
+            disabled={!prev}
+            onPress={() => {
+              stopNarration();
+              if (prev) router.replace(`/sloka/${prev.id}`);
+            }}
+          />
+          <View style={{ flex: 1 }}>
+            <Button
+              testID="sloka-next"
+              label={
+                next
+                  ? tr(`Next · ${next.chapter}.${next.verse_number}`, `अगला · ${n(`${next.chapter}.${next.verse_number}`)}`)
+                  : sloka.chapter < 18
+                    ? tr(`Chapter ${sloka.chapter + 1}`, `अध्याय ${n(sloka.chapter + 1)}`)
+                    : tr("Done", "पूरा हुआ")
+              }
+              onPress={goNext}
+            />
           </View>
+        </View>
+  );
+
+  return (
+    <>
+      <Page testID="screen-sloka" header={header} footer={dock} atmosphere="strong">
+        {offlineCopy ? (
+          <Banner
+            icon="offline"
+            style={{ marginTop: 12 }}
+            text={tr("Offline copy. It updates when you are back online.", "ऑफ़लाइन प्रति। ऑनलाइन होने पर यह अपडेट होगी।")}
+          />
         ) : null}
 
-        <Rise>
-          <View style={styles.headerBlock}>
+        <View style={{ marginTop: 28, alignItems: "center" }}>
+          {prefs.script !== "iast" ? (
             <Text
-              variant="eyebrow"
-              color={colors.brassSoft}
-              style={styles.eyebrow}
-            >
-              {lang === "hi" ? "भगवद्गीता" : "Bhagavad Gita"} · {ref}
-              {chTitle ? ` · ${chTitle}` : ""}
-              {progressLabel ? ` · ${progressLabel}` : ""}
-            </Text>
-
-            <Text
-              variant="sanskrit"
+              variant="sanskritHero"
               accessibilityRole="header"
               accessibilityLanguage="sa"
               testID="sloka-sanskrit"
-              style={[styles.sanskrit, { color: colors.text }]}
+              style={{ textAlign: "center" }}
             >
-              {sanskritLines.map((line, i) => (
-                <Text key={i} variant="sanskrit" style={styles.sanskritLine}>
-                  {line}
-                  {i < sanskritLines.length - 1 ? "।" : " ॥"}
-                  {i < sanskritLines.length - 1 ? "\n" : ""}
-                </Text>
-              ))}
+              {sanskritLines.map((line, i) => `${line}${i < sanskritLines.length - 1 ? "।" : "॥"}`).join("\n")}
             </Text>
-
-            <View style={styles.iastBlock}>
-              {iastLines.map((line, i) => (
-                <Text
-                  key={i}
-                  variant="soft"
-                  accessibilityLanguage="sa-Latn"
-                  testID={i === 0 ? "sloka-transliteration" : undefined}
-                  style={[styles.iast, { color: colors.textMuted }]}
-                >
-                  {line}
-                </Text>
-              ))}
-            </View>
-
-            <View style={styles.listenBlock}>
-              <SpeakButton
-                testID="sloka-narration"
-                chapter={sloka.chapter}
-                verseNumber={sloka.verse_number}
-                listenLabel={t("verseListen")}
-                stopLabel={t("verseStop")}
-                unsupportedLabel={t("ttsUnsupported")}
-              />
-              <Text variant="muted" color={colors.textMuted} style={styles.credit}>
-                {t("verseRecitationCredit")}
-              </Text>
-            </View>
-
-            <View
-              accessibilityRole="toolbar"
-              accessibilityLabel={t("verseTools")}
-              style={styles.tools}
+          ) : null}
+          {prefs.script !== "devanagari" ? (
+            <Text
+              testID="sloka-transliteration"
+              accessibilityLanguage="sa-Latn"
+              style={{
+                marginTop: prefs.script === "iast" ? 0 : 12,
+                textAlign: "center",
+                fontFamily: prefs.script === "iast" ? "Fraunces_500Medium" : "NotoSerifDevanagari_500Medium",
+                fontSize: prefs.script === "iast" ? 19 : 14,
+                lineHeight: prefs.script === "iast" ? 30 : 22,
+                color: prefs.script === "iast" ? colors.text : colors.textMuted,
+              }}
             >
-              <IconTool
-                icon="heart"
-                label={
-                  favorited
-                    ? lang === "hi"
-                      ? "सहेजा"
-                      : "Saved"
-                    : lang === "hi"
-                      ? "पसंद"
-                      : "Favorite"
-                }
-                testID="sloka-favorite"
-                active={favorited}
-                onPress={() => void toggleFavorite()}
-              />
-              <IconTool
-                icon="pencil"
-                label={lang === "hi" ? "जर्नल" : "Journal"}
-                testID="sloka-journal"
-                active={showJournal}
-                onPress={openJournal}
-              />
-              <IconTool
-                icon={verseComplete ? "x" : "check"}
-                label={
-                  verseComplete
-                    ? lang === "hi"
-                      ? "रीसेट"
-                      : "Reset"
-                    : lang === "hi"
-                      ? "पूर्ण"
-                      : "Complete"
-                }
-                testID="sloka-complete"
-                active={verseComplete}
-                onPress={() => void toggleComplete()}
-              />
-              <IconTool
-                icon="share"
-                label={t("verseShare")}
-                testID="sloka-share"
-                onPress={() => {
-                  void Share.share({
-                    message: `${ref}\n${sloka.sanskrit_devanagari}\n${translation ?? ""}\n${getApiUrl()}/sloka/${sloka.id}`,
-                  })
-                    .then((result) => {
-                      if (result.action === Share.sharedAction) {
-                        void eventsApi.send("share_card", {
-                          method: "sheet",
-                          slokaId: sloka.id,
-                        });
-                      }
-                    })
-                    .catch(() => undefined);
-                }}
-              />
-            </View>
-            <Pressable
-              onPress={() => void shareStoriesCard()}
-              disabled={storiesBusy}
-              style={{ marginTop: spacing.sm, opacity: storiesBusy ? 0.6 : 1 }}
-            >
-              <Text variant="muted" color={colors.brassSoft}>
-                {storiesBusy ? "…" : t("shareStoriesCard")}
-              </Text>
-            </Pressable>
-
-            <View style={styles.prevNext}>
-              {prev ? (
-                <Pressable
-                  onPress={() => {
-                    stopNarration();
-                    router.replace(`/sloka/${prev.id}`);
-                  }}
-                  hitSlop={8}
-                >
-                  <Text variant="muted" color={colors.brassSoft}>
-                    ← {prev.chapter}.{prev.verse_number}
-                  </Text>
-                </Pressable>
-              ) : (
-                <Text variant="muted" color={colors.textMuted} style={{ opacity: 0.35 }}>
-                  {lang === "hi" ? "आरंभ" : "Start"}
-                </Text>
-              )}
-              {next ? (
-                <Pressable
-                  onPress={() => {
-                    stopNarration();
-                    router.replace(`/sloka/${next.id}`);
-                  }}
-                  hitSlop={8}
-                >
-                  <Text variant="muted" color={colors.brassSoft}>
-                    {next.chapter}.{next.verse_number} →
-                  </Text>
-                </Pressable>
-              ) : (
-                <Text variant="muted" color={colors.textMuted} style={{ opacity: 0.35 }}>
-                  {lang === "hi" ? "अंत" : "End"}
-                </Text>
-              )}
-            </View>
-          </View>
-        </Rise>
-
-        <View style={[styles.rule, { backgroundColor: colors.line }]} />
-
-        <Pressable
-          testID="sloka-ask-madhav"
-          onPress={() => {
-            stopNarration();
-            askAboutVerse(
-              sloka.id,
-              lang === "hi"
-                ? `श्लोक ${ref} के बारे में मुझे समझाइए — आज मेरे जीवन में इसका क्या अर्थ हो सकता है?`
-                : `Help me understand verse ${ref} — what might it mean for my life right now?`
-            );
-            router.push("/madhav");
-          }}
-          style={({ pressed }) => [
-            styles.askMadhav,
-            {
-              borderColor: "rgba(201,162,39,0.4)",
-              opacity: pressed ? 0.9 : 1,
-            },
-          ]}
-        >
-          <Text variant="soft" color={colors.brassSoft}>
-            {t("askMadhavVerse")}
-          </Text>
-        </Pressable>
-
-        <View style={{ marginTop: spacing.sm }}>
-          <Button
-            testID="sloka-start-sadhana"
-            label={t("startSadhana")}
-            variant="ghost"
-            onPress={() => {
-              stopNarration();
-              router.push({
-                pathname: "/sadhana",
-                params: { slokaId: String(sloka.id) },
-              });
-            }}
-          />
+              {iastLines.join(" · ")}
+            </Text>
+          ) : null}
+          {translationPref !== "hi" ? (
+            <Text testID="sloka-english-translation" style={[styles.translation, { color: colors.textSoft }]}>
+              {sloka.english_translation}
+            </Text>
+          ) : null}
+          {translationPref !== "en" ? (
+            <Text testID="sloka-hindi-translation" style={[styles.translationHi, { color: colors.textSoft }]}>
+              {sloka.hindi_translation}
+            </Text>
+          ) : null}
         </View>
 
-        {translation ? (
-          <View style={styles.section}>
-            <Text variant="eyebrow" color={colors.brass}>
-              {t("translation")}
-            </Text>
-            <Text
-              variant="display"
-              color={colors.brassSoft}
-              testID={
-                lang === "hi"
-                  ? "sloka-hindi-translation"
-                  : "sloka-english-translation"
-              }
-              style={styles.translation}
-              accessibilityLanguage={lang === "hi" ? "hi" : "en"}
-            >
-              {lang === "hi" ? translation : `‘${translation}’`}
-            </Text>
-            {plain ? (
-              <View
-                style={{
-                  marginTop: spacing.md,
-                  borderLeftWidth: 2,
-                  borderLeftColor: "rgba(201,162,39,0.45)",
-                  paddingLeft: spacing.sm,
-                }}
-              >
-                <Text variant="eyebrow" color={colors.brassSoft}>
-                  {t("versePlainWords")}
-                </Text>
-                <Text variant="soft" style={{ marginTop: spacing.xs }}>
-                  {plain}
-                </Text>
-              </View>
-            ) : null}
-          </View>
-        ) : null}
+        <View style={{ marginTop: 24 }}>
+          <RecitationBar testID="sloka-narration" chapter={sloka.chapter} verse={sloka.verse_number} autoplay={prefs.autoplay} />
+        </View>
 
-        <Panel blur style={styles.sectionPanel}>
-          <Text variant="eyebrow" color={colors.brass}>
-            {t("meaning")}
-          </Text>
-          {commentary ? (
-            <Text variant="soft" style={styles.panelCopy}>
-              {commentary}
+        <View style={{ marginTop: 28 }}>
+          <Segmented<Tab> options={tabs} value={tab} onChange={setTab} />
+        </View>
+        <View style={{ marginTop: 18, minHeight: 120 }}>
+          {tab === "meaning" ? (
+            <Text variant="body" color={colors.textSoft}>
+              {meaning}
             </Text>
-          ) : (
-            <View style={{ marginTop: spacing.md, gap: spacing.xs }}>
-              <Text variant="soft" color={colors.textMuted}>
-                {t("commentaryUnavailable")}
-              </Text>
-              {otherLangHasCommentary ? (
-                <Text variant="muted" color={colors.textMuted}>
-                  {lang === "en" ? t("commentaryTryHi") : t("commentaryTryEn")}
-                </Text>
-              ) : null}
-            </View>
-          )}
-          {compareVoices ? (
-            <View style={{ marginTop: spacing.lg, gap: spacing.md }}>
-              <Text variant="eyebrow" color={colors.brassSoft}>
-                {t("bhashyaCompare")}
-              </Text>
-              <Text variant="muted" color={colors.textMuted}>
-                {t("bhashyaCompareNote")}
-              </Text>
-              {compareVoices.map((voice) => (
-                <View
-                  key={voice.id}
-                  style={{
-                    borderWidth: 1,
-                    borderColor: colors.line,
-                    padding: spacing.sm,
-                  }}
-                >
-                  <Text variant="eyebrow" color={colors.brassSoft}>
-                    {voice.label}
+          ) : null}
+          {tab === "words" ? (
+            words.length ? (
+              words.map(([w, m]) => (
+                <View key={w} style={[styles.word, { borderBottomColor: colors.hairline }]}>
+                  <Text style={{ width: 118, fontFamily: "NotoSerifDevanagari_500Medium", fontSize: 15, lineHeight: 24, color: colors.text }}>
+                    {w}
                   </Text>
-                  <Text variant="soft" style={{ marginTop: spacing.xs }}>
-                    {voice.text}
+                  <Text variant="soft" style={{ flex: 1, fontSize: 14 }}>
+                    {m}
+                  </Text>
+                </View>
+              ))
+            ) : (
+              <Text variant="soft">{tr("Word meanings for this verse are not added yet.", "इस श्लोक के शब्दार्थ अभी जोड़े नहीं गए।")}</Text>
+            )
+          ) : null}
+          {tab === "commentary" ? (
+            <>
+              <Text variant="body" color={colors.textSoft}>
+                {commentary ||
+                  tr("A commentary for this verse is not added yet.", "इस श्लोक की टीका अभी जोड़ी नहीं गई।")}
+              </Text>
+              {voices?.map((v) => (
+                <View key={v.id} style={[styles.voice, { borderColor: colors.cardEdge, backgroundColor: colors.field }]}>
+                  <Text variant="label" color={colors.brassSoft}>
+                    {v.label}
+                  </Text>
+                  <Text variant="soft" style={{ marginTop: 4 }}>
+                    {v.text}
                   </Text>
                 </View>
               ))}
-            </View>
+              <Text variant="muted" style={{ marginTop: 12 }}>
+                {tr("Commentary drawn from traditional sources; see credits.", "टीका पारंपरिक स्रोतों से; श्रेय देखें।")}
+              </Text>
+            </>
           ) : null}
-        </Panel>
-
-        <Panel blur style={styles.sectionPanel}>
-          <View style={styles.storyHead}>
-            <View style={{ flex: 1 }}>
-              <Text variant="eyebrow" color={colors.brass}>
-                {t("reflectiveStory")}
-              </Text>
-              <Text variant="muted" color={colors.textMuted} style={styles.storyBlurb}>
-                {t("storyBlurb")}
-              </Text>
-            </View>
-            <View style={styles.storyControls}>
-              <View
-                style={[styles.langToggle, { borderColor: colors.line }]}
-              >
-                {(["en", "hi"] as const).map((code) => (
-                  <Pressable
-                    key={code}
-                    onPress={() => {
-                      // Don't blanket-stop: Sanskrit Listen may still be
-                      // playing. Story SpeakButton stops only its own session
-                      // when its text/lang props change.
-                      setStoryLang(code);
-                    }}
-                    style={[
-                      styles.langChip,
-                      storyLang === code && {
-                        backgroundColor: colors.brass,
-                      },
-                    ]}
-                  >
-                    <Text
-                      variant="muted"
-                      color={
-                        storyLang === code ? colors.onBrass : colors.textMuted
-                      }
-                      style={styles.langChipText}
-                    >
-                      {code.toUpperCase()}
-                    </Text>
-                  </Pressable>
-                ))}
+          {tab === "story" ? (
+            storyState === "loading" || storyState === "writing" ? (
+              <View style={{ alignItems: "center", gap: 10, paddingVertical: 24 }}>
+                <ActivityIndicator color={colors.brass} />
+                <Text variant="muted">{storyState === "writing" ? tr("Writing the story…", "कथा लिखी जा रही है…") : tr("Loading the story…", "कथा लोड हो रही है…")}</Text>
               </View>
-            </View>
-          </View>
-          {storyLoading || storyGenerating ? (
-            <View style={styles.storyLoading}>
-              <ActivityIndicator color={colors.brass} />
-              <Text variant="soft" style={styles.panelCopy}>
-                {storyGenerating
-                  ? t("writing")
-                  : lang === "hi"
-                    ? "कथा लोड हो रही है…"
-                    : "Loading story…"}
-              </Text>
-            </View>
-          ) : story ? (
-            <Text variant="soft" style={styles.panelCopy}>
-              {story}
-            </Text>
-          ) : storyError ? (
-            <View style={styles.storyEmpty}>
-              <Text variant="soft" color={colors.textMuted} style={styles.panelCopy}>
-                {lang === "hi"
-                  ? "कथा लोड नहीं हो सकी।"
-                  : "Couldn’t load the reflection."}
-              </Text>
-              <Button
-                testID="sloka-story-retry"
-                label={lang === "hi" ? "फिर कोशिश करें" : "Try again"}
-                onPress={() => void generateStory(false)}
-                style={styles.storyGenerate}
-              />
-            </View>
-          ) : (
-            <View style={styles.storyEmpty}>
-              <Text variant="soft" color={colors.textMuted} style={styles.panelCopy}>
-                {t("noStoryYet")}
-              </Text>
-              <Button
-                testID="sloka-story-generate"
-                label={t("generateStory")}
-                onPress={() => void generateStory(false)}
-                style={styles.storyGenerate}
-              />
-            </View>
-          )}
-        </Panel>
+            ) : storyState === "failed" ? (
+              <View style={{ gap: 12 }}>
+                <Text variant="soft">{tr("Couldn’t load the story.", "कथा लोड नहीं हो सकी।")}</Text>
+                <Button testID="sloka-story-retry" variant="secondary" label={tr("Try again", "फिर कोशिश करें")} onPress={() => void writeStory()} />
+              </View>
+            ) : story ? (
+              <>
+                <Text variant="body" color={colors.textSoft}>
+                  {story}
+                </Text>
+                <View style={styles.storyFoot}>
+                  <Text variant="muted">{tr("Written with AI and reviewed.", "AI की सहायता से लिखी, समीक्षित।")}</Text>
+                  <TextLink
+                    chevron={false}
+                    label={tr("Report a problem", "समस्या बताएँ")}
+                    onPress={() =>
+                      router.push({ pathname: "/support", params: { topic: "story", verse: ref } })
+                    }
+                  />
+                </View>
+              </>
+            ) : (
+              <View style={{ gap: 12 }}>
+                <Text variant="soft">{tr("No story for this verse yet.", "इस श्लोक की कथा अभी नहीं है।")}</Text>
+                <Button testID="sloka-story-generate" variant="secondary" label={tr("Write a story", "कथा लिखें")} onPress={() => void writeStory()} />
+              </View>
+            )
+          ) : null}
+        </View>
 
-        {showJournal ? (
-          <View
-            testID="sloka-journal-editor"
-            onLayout={(e: LayoutChangeEvent) => {
-              journalY.current = e.nativeEvent.layout.y;
-              if (pendingJournalScroll.current) {
-                pendingJournalScroll.current = false;
-                scrollToJournal(e.nativeEvent.layout.y);
-              }
-            }}
-            style={[
-              styles.journalSection,
-              {
-                borderTopColor: colors.hairline,
-                borderBottomColor: colors.hairline,
-              },
-            ]}
-          >
-            <Text
-              variant="eyebrow"
-              color={colors.brass}
-              style={styles.journalLabel}
-            >
-              {lang === "hi" ? "निजी चिन्तन" : "Private reflection"}
-            </Text>
-            <TextInput
-              value={journal}
-              onChangeText={(text) => {
-                setJournal(text);
-                setSavedJournalId(null);
-              }}
-              multiline
-              {...multilineInputProps}
-              accessibilityLabel={
-                lang === "hi" ? "आपका निजी चिन्तन" : "Your private reflection"
-              }
-              testID="sloka-journal-input"
-              placeholder={lang === "hi" ? "आपका चिन्तन…" : "A private note…"}
-              placeholderTextColor={colors.textMuted}
-              style={[styles.input, { color: colors.text }]}
-            />
-            <Button
-              label={
-                journalBusy
-                  ? lang === "hi"
-                    ? "सहेज रहे हैं…"
-                    : "Saving…"
-                  : savedJournalId
-                    ? t("journalSaved")
-                    : t("journalSave")
-              }
-              testID="sloka-journal-save"
-              disabled={journalBusy}
-              onPress={async () => {
-                const text = journal.trim();
-                if (!text) return;
-                setJournalBusy(true);
-                try {
-                  if (isSignedIn) {
-                    const res = await userApi.addJournal(sloka.id, text);
-                    const idNum = Number(res.id);
-                    setSavedJournalId(
-                      Number.isFinite(idNum) ? idNum : null
-                    );
-                    bumpFocusVersion("journal");
-                    setJournalNotice(
-                      lang === "hi" ? "चिन्तन सहेजा गया।" : "Reflection saved."
-                    );
-                    void Haptics.notificationAsync(
-                      Haptics.NotificationFeedbackType.Success
-                    );
-                  } else {
-                    await addJournalDraft(sloka.id, text);
-                    setJournalNotice(
-                      lang === "hi"
-                        ? "इस डिवाइस पर सहेजा गया — खाते में रखने के लिए साइन इन करें।"
-                        : "Saved on this device — sign in to keep it in your account."
-                    );
-                    void Haptics.impactAsync(
-                      Haptics.ImpactFeedbackStyle.Light
-                    );
-                    setJournal("");
-                    setShowJournal(false);
-                  }
-                } catch {
-                  setJournalNotice(t("journalSaveFailed"));
-                } finally {
-                  setJournalBusy(false);
-                }
-              }}
-            />
-          </View>
-        ) : null}
-
-        <VerseReflections slokaId={sloka.id} />
-      </KeyboardFormScroll>
-
-      <NotificationPrompt
-        visible={notifPromptVisible}
-        onClose={() => setNotifPromptVisible(false)}
-      />
-    </Screen>
-  );
-}
-
-type ToolIcon = "check" | "x" | "heart" | "share" | "pencil";
-
-/** Classic favorite red — readable on dark brass UI. */
-const HEART_ACTIVE = "#E25563";
-
-function IconTool({
-  icon,
-  label,
-  onPress,
-  testID,
-  active = false,
-}: {
-  icon: ToolIcon;
-  label: string;
-  onPress: () => void;
-  testID: string;
-  active?: boolean;
-}) {
-  const { colors } = useTheme();
-  const isHeart = icon === "heart";
-  const isReset = icon === "x";
-  const stroke = isHeart && active
-    ? HEART_ACTIVE
-    : isReset
-      ? colors.danger
-      : active
-        ? colors.brass
-        : colors.brassSoft;
-  const fill = isHeart && active ? HEART_ACTIVE : "none";
-  const borderColor =
-    isHeart && active
-      ? "rgba(226, 85, 99, 0.55)"
-      : isReset
-        ? "rgba(240, 196, 200, 0.35)"
-        : active
-          ? colors.brass
-          : colors.line;
-
-  return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={label}
-      accessibilityState={{ selected: active }}
-      testID={testID}
-      onPress={onPress}
-      hitSlop={6}
-      style={({ pressed }) => [
-        styles.toolBtn,
-        {
-          borderColor,
-          backgroundColor: colors.panel,
-          opacity: pressed ? 0.8 : 1,
-        },
-      ]}
-    >
-      <Svg width={20} height={20} viewBox="0 0 24 24" fill="none">
-        {icon === "check" ? (
-          <Path
-            d="M5 13l4 4L19 7"
-            stroke={stroke}
-            strokeWidth={2}
-            strokeLinecap="round"
-            strokeLinejoin="round"
-          />
-        ) : null}
-        {icon === "x" ? (
-          <Path
-            d="M6 6l12 12M18 6L6 18"
-            stroke={stroke}
-            strokeWidth={2}
-            strokeLinecap="round"
-            strokeLinejoin="round"
-          />
-        ) : null}
-        {icon === "heart" ? (
-          <Path
-            d="M12 21s-6.5-4.35-9.33-8.22C.8 10.2 1.2 6.8 4.05 5.1A4.6 4.6 0 0 1 12 6.2a4.6 4.6 0 0 1 7.95-1.1c2.85 1.7 3.25 5.1 1.38 7.68C18.5 16.65 12 21 12 21z"
-            stroke={stroke}
-            strokeWidth={1.8}
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            fill={fill}
-          />
-        ) : null}
-        {icon === "share" ? (
+        {related.length || prev || next ? (
           <>
-            <Path
-              d="M4 12v7a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-7"
-              stroke={stroke}
-              strokeWidth={1.8}
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            />
-            <Path
-              d="M16 6l-4-4-4 4M12 2v13"
-              stroke={stroke}
-              strokeWidth={1.8}
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            />
+            <SectionHeading title={tr("Related verses", "संबंधित श्लोक")} />
+            <ChipWrap>
+              {(related.length ? related : ([prev, next].filter(Boolean) as Sloka[])).map((s) => (
+                <Chip
+                  key={s.id}
+                  size="small"
+                  label={tr(`Gita ${s.chapter}.${s.verse_number}`, `गीता ${n(`${s.chapter}.${s.verse_number}`)}`)}
+                  onPress={() => router.push(`/sloka/${s.id}`)}
+                />
+              ))}
+            </ChipWrap>
           </>
         ) : null}
-        {icon === "pencil" ? (
-          <Path
-            d="M12 20h9M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"
-            stroke={stroke}
-            strokeWidth={1.8}
-            strokeLinecap="round"
-            strokeLinejoin="round"
-          />
-        ) : null}
-      </Svg>
-    </Pressable>
+
+        <View style={styles.actionsRow}>
+          <View style={{ flex: 1 }}>
+            <Button
+              testID="sloka-journal"
+              variant="secondary"
+              icon="pencil"
+              label={tr("Write a reflection", "चिंतन लिखें")}
+              onPress={() => router.push({ pathname: "/reflect", params: { slokaId: String(sloka.id) } })}
+            />
+          </View>
+          <View style={{ flex: 1 }}>
+            <Button testID="sloka-share" variant="secondary" icon="share" label={tr("Share", "साझा करें")} onPress={() => setShareOpen(true)} />
+          </View>
+        </View>
+
+        <VerseReflections slokaId={sloka.id} />
+      </Page>
+
+
+      <ReadingSettingsSheet visible={settingsOpen} onClose={() => setSettingsOpen(false)} />
+      <ShareVerseSheet
+        sloka={sloka}
+        gloss={gloss}
+        visible={shareOpen}
+        onClose={() => setShareOpen(false)}
+        nakshatra={panchang?.nakshatra}
+      />
+      <NotificationPrompt visible={notifPrompt} onClose={() => setNotifPrompt(false)} />
+    </>
   );
 }
 
 const styles = StyleSheet.create({
-  centeredState: {
-    flex: 1,
-    alignItems: "center",
-    justifyContent: "center",
-    paddingBottom: spacing.xxl,
-  },
-  stateHeader: {
-    minHeight: 56,
-    justifyContent: "center",
-    paddingHorizontal: spacing.lg,
-  },
-  topBar: {
-    minHeight: 56,
-    paddingHorizontal: spacing.lg,
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-  },
-  topCitation: {
-  },
-  actionNotices: {
-    paddingHorizontal: spacing.lg,
-    paddingBottom: spacing.sm,
-    gap: spacing.xs,
-  },
-  actionNotice: {
-    width: "100%",
-  },
-  content: {
-    paddingHorizontal: spacing.lg,
-    paddingTop: spacing.sm,
-  },
-  offlineBadge: {
-    alignSelf: "center",
-    borderWidth: StyleSheet.hairlineWidth * 2,
-    borderRadius: radii.sm,
-    paddingHorizontal: spacing.sm,
-    paddingVertical: spacing.xs,
-    marginBottom: spacing.md,
-  },
-  headerBlock: {
-    alignItems: "center",
-  },
-  eyebrow: {
-    textAlign: "center",
-    lineHeight: 18,
-  },
-  sanskrit: {
-    marginTop: spacing.lg,
-    fontSize: 26,
-    lineHeight: 42,
-    textAlign: "center",
-    letterSpacing: 0,
-  },
-  sanskritLine: {
-    fontSize: 26,
-    lineHeight: 42,
-    textAlign: "center",
-  },
-  iastBlock: {
-    marginTop: spacing.md,
-    alignItems: "center",
-    gap: 2,
-  },
-  iast: {
-    fontStyle: "italic",
-    textAlign: "center",
-    fontSize: 15,
-    lineHeight: 24,
-  },
-  listenBlock: {
-    marginTop: spacing.lg,
-    alignItems: "center",
-    gap: spacing.xs,
-  },
-  credit: {
-    fontSize: 11,
-  },
-  tools: {
-    marginTop: spacing.md,
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
-    gap: spacing.sm,
-  },
-  toolBtn: {
-    width: 44,
-    height: 44,
-    borderRadius: radii.md,
-    borderWidth: StyleSheet.hairlineWidth * 2,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  prevNext: {
-    marginTop: spacing.lg,
-    width: "100%",
-    flexDirection: "row",
-    justifyContent: "space-between",
-  },
-  rule: {
-    marginTop: spacing.xl,
-    height: StyleSheet.hairlineWidth * 2,
-    width: "100%",
-  },
-  askMadhav: {
-    marginTop: spacing.md,
-    minHeight: 44,
-    borderWidth: StyleSheet.hairlineWidth * 2,
-    borderRadius: radii.md,
-    alignItems: "center",
-    justifyContent: "center",
-    paddingHorizontal: spacing.md,
-  },
-  section: {
-    marginTop: spacing.xl,
-  },
-  translation: {
-    marginTop: spacing.sm,
-    fontSize: 24,
-    lineHeight: 34,
-    letterSpacing: -0.2,
-  },
-  sectionPanel: {
-    marginTop: spacing.lg,
-    padding: spacing.lg,
-  },
-  panelCopy: {
-    marginTop: spacing.md,
-    lineHeight: 24,
-  },
-  storyLoading: {
-    marginTop: spacing.md,
-    gap: spacing.sm,
-    alignItems: "flex-start",
-  },
-  storyEmpty: {
-    marginTop: spacing.md,
-    gap: spacing.md,
-  },
-  storyGenerate: {
-    alignSelf: "flex-start",
-    minHeight: 44,
-    paddingHorizontal: spacing.md,
-  },
-  storyHead: {
-    gap: spacing.md,
-  },
-  storyBlurb: {
-    marginTop: 4,
-    fontSize: 12,
-  },
-  storyControls: {
-    flexDirection: "row",
-    flexWrap: "wrap",
-    alignItems: "center",
-    gap: spacing.sm,
-  },
-  langToggle: {
-    flexDirection: "row",
-    borderWidth: StyleSheet.hairlineWidth * 2,
-    borderRadius: radii.sm,
-    padding: 2,
-    gap: 2,
-  },
-  langChip: {
-    paddingHorizontal: spacing.sm,
-    paddingVertical: 4,
-    borderRadius: radii.sm - 2,
-  },
-  langChipText: {
-    fontSize: 11,
-    fontFamily: "Sora_600SemiBold",
-  },
-  journalSection: {
-    marginTop: spacing.xxl,
-    paddingVertical: spacing.xl,
-    borderTopWidth: StyleSheet.hairlineWidth * 2,
-    borderBottomWidth: StyleSheet.hairlineWidth * 2,
-  },
-  journalLabel: {
-    marginBottom: spacing.sm,
-  },
-  input: {
-    minHeight: 108,
-    paddingVertical: spacing.sm,
-    paddingHorizontal: 0,
-    textAlignVertical: "top",
-    fontFamily: "Sora_400Regular",
-    fontSize: 15,
-    lineHeight: 23,
-  },
+  center: { flex: 1, alignItems: "center", justifyContent: "center" },
+  top: { flexDirection: "row", alignItems: "center", gap: 8, minHeight: 44, marginTop: 4 },
+  translation: { marginTop: 14, fontFamily: "Fraunces_500Medium", fontSize: 18, lineHeight: 28, textAlign: "center" },
+  translationHi: { marginTop: 14, fontFamily: "NotoSerifDevanagari_500Medium", fontSize: 18, lineHeight: 32, textAlign: "center" },
+  word: { flexDirection: "row", gap: 12, paddingVertical: 10, borderBottomWidth: 1 },
+  voice: { marginTop: 12, padding: 14, borderRadius: 16, borderWidth: 1 },
+  storyFoot: { flexDirection: "row", alignItems: "center", flexWrap: "wrap", columnGap: 8, marginTop: 12 },
+  actionsRow: { flexDirection: "row", gap: 10, marginTop: 24 },
+  dock: { flexDirection: "row", alignItems: "center", gap: 10 },
+  madhav: { width: 56, height: 56, borderRadius: 28, borderWidth: 1.5, overflow: "hidden" },
+  madhavImg: { width: "100%", height: "100%" },
 });

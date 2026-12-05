@@ -1,7 +1,10 @@
-import React from "react";
-import { ActionSheetIOS, Alert, Platform, Pressable, StyleSheet, View } from "react-native";
+import React, { useCallback, useState } from "react";
+import { Pressable, StyleSheet, View } from "react-native";
+import { Button } from "@/components/Button";
 import { Icon } from "@/components/Icon";
+import { ConfirmSheet, Sheet } from "@/components/Sheet";
 import { Text } from "@/components/Text";
+import { Field } from "@/components/ui";
 import { chatApi, type ChatSessionRow } from "@/api/endpoints";
 import { clearChatSessionId, getChatSessionId } from "@/storage/local";
 import { useLanguage } from "@/context/LanguageContext";
@@ -37,69 +40,107 @@ export function Tag({ text }: { text: string }) {
 }
 
 /**
- * Hold a conversation to rename or delete it (design v3, MadhavStates).
- * Rename uses the platform prompt where there is one (iOS); elsewhere the
- * caller's onRename opens its own field.
+ * Hold a conversation to rename or delete it (design v3, MadhavStates): one
+ * in-app sheet with Rename, Delete and Cancel, a rename field, and a delete
+ * confirmation. The same on every platform, the web included.
  */
-export function useConversationActions(onChanged: () => void, onRename?: (row: ChatSessionRow) => void) {
+export function useConversationSheet(onChanged: () => void): {
+  open: (row: ChatSessionRow) => void;
+  sheets: React.ReactNode;
+} {
   const { lang } = useLanguage();
   const hi = lang === "hi";
-  const confirmDelete = (row: ChatSessionRow) =>
-    Alert.alert(
-      hi ? "यह बातचीत मिटाएँ?" : "Delete this conversation?",
-      hi ? "इसे वापस नहीं लाया जा सकता।" : "It can’t be brought back.",
-      [
-        { text: hi ? "रहने दें" : "Keep it", style: "cancel" },
-        {
-          text: hi ? "मिटाएँ" : "Delete",
-          style: "destructive",
-          onPress: () => {
-            void chatApi
-              .remove(row.id)
-              .then(async () => {
-                // Madhav must not reopen (and keep writing to) a deleted chat.
-                if ((await getChatSessionId()) === row.id) await clearChatSessionId();
-                onChanged();
-              })
-              .catch(() => Alert.alert(hi ? "नहीं मिटा पाए" : "Couldn’t delete", hi ? "फिर कोशिश करें।" : "Try again."));
-          },
-        },
-      ]
-    );
-  const rename = (row: ChatSessionRow) => {
-    if (Platform.OS === "ios") {
-      Alert.prompt(
-        hi ? "नाम बदलें" : "Rename",
-        undefined,
-        (title) => {
-          if (!title?.trim()) return;
-          void chatApi.rename(row.id, title.trim()).then(onChanged).catch(() => undefined);
-        },
-        "plain-text",
-        row.title ?? ""
-      );
-      return;
-    }
-    onRename?.(row);
+  const [row, setRow] = useState<ChatSessionRow | null>(null);
+  const [mode, setMode] = useState<"menu" | "rename" | "delete" | null>(null);
+  const [title, setTitle] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const close = () => {
+    setMode(null);
+    setFailed(false);
   };
-  return (row: ChatSessionRow) => {
-    const options = [hi ? "नाम बदलें" : "Rename", hi ? "मिटाएँ" : "Delete", hi ? "रद्द करें" : "Cancel"];
-    if (Platform.OS === "ios") {
-      ActionSheetIOS.showActionSheetWithOptions(
-        { options, destructiveButtonIndex: 1, cancelButtonIndex: 2, title: row.title ?? undefined },
-        (i) => {
-          if (i === 0) rename(row);
-          if (i === 1) confirmDelete(row);
+  const open = useCallback((r: ChatSessionRow) => {
+    setRow(r);
+    setTitle(r.title ?? "");
+    setFailed(false);
+    setMode("menu");
+  }, []);
+  const name = row?.title?.trim() || (hi ? "बिना शीर्षक" : "Untitled");
+
+  const saveName = async () => {
+    if (!row || !title.trim()) return;
+    setBusy(true);
+    try {
+      await chatApi.rename(row.id, title.trim());
+      close();
+      onChanged();
+    } catch {
+      setFailed(true);
+    } finally {
+      setBusy(false);
+    }
+  };
+  const remove = async () => {
+    if (!row) return;
+    setBusy(true);
+    try {
+      await chatApi.remove(row.id);
+      // Madhav must not reopen (and keep writing to) a deleted chat.
+      if ((await getChatSessionId()) === row.id) await clearChatSessionId();
+      close();
+      onChanged();
+    } catch {
+      setFailed(true);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const sheets = (
+    <>
+      <Sheet visible={mode === "menu"} onClose={close} title={name} testID="conversation-sheet">
+        <View style={{ gap: 10 }}>
+          <Button testID="conversation-rename" variant="secondary" icon="pencil" label={hi ? "नाम बदलें" : "Rename"} onPress={() => setMode("rename")} />
+          <Button testID="conversation-delete" variant="danger" icon="trash" label={hi ? "मिटाएँ" : "Delete"} onPress={() => setMode("delete")} />
+          <Button variant="text" label={hi ? "रद्द करें" : "Cancel"} onPress={close} />
+        </View>
+      </Sheet>
+      <Sheet visible={mode === "rename"} onClose={close} title={hi ? "नाम बदलें" : "Rename"}>
+        <Field
+          testID="conversation-rename-field"
+          value={title}
+          onChangeText={setTitle}
+          autoFocus
+          maxLength={80}
+          accessibilityLabel={hi ? "बातचीत का नाम" : "Conversation name"}
+          error={failed ? (hi ? "नाम नहीं बदल पाए। फिर कोशिश करें।" : "Couldn’t rename it. Try again.") : null}
+          returnKeyType="done"
+          onSubmitEditing={() => void saveName()}
+        />
+        <View style={{ gap: 10, marginTop: 16 }}>
+          <Button testID="conversation-rename-save" label={hi ? "सहेजें" : "Save"} disabled={!title.trim()} loading={busy} onPress={() => void saveName()} />
+          <Button variant="secondary" label={hi ? "रद्द करें" : "Cancel"} onPress={close} />
+        </View>
+      </Sheet>
+      <ConfirmSheet
+        visible={mode === "delete"}
+        onClose={close}
+        title={hi ? "यह बातचीत मिटाएँ?" : "Delete this conversation?"}
+        body={
+          failed
+            ? hi
+              ? "नहीं मिटा पाए। फिर कोशिश करें।"
+              : "Couldn’t delete it. Try again."
+            : hi
+              ? `“${name}” आपके हर डिवाइस से हट जाएगी। इसे वापस नहीं लाया जा सकता।`
+              : `“${name}” is removed from every device you use. It can’t be brought back.`
         }
-      );
-      return;
-    }
-    Alert.alert(row.title ?? (hi ? "बातचीत" : "Conversation"), undefined, [
-      { text: options[0], onPress: () => rename(row) },
-      { text: options[1], style: "destructive", onPress: () => confirmDelete(row) },
-      { text: options[2], style: "cancel" },
-    ]);
-  };
+        confirm={{ label: hi ? "मिटाएँ" : "Delete", danger: true, loading: busy, onPress: () => void remove() }}
+        cancelLabel={hi ? "रहने दें" : "Keep it"}
+      />
+    </>
+  );
+  return { open, sheets };
 }
 
 export function ConversationRow({

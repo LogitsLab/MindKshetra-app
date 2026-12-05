@@ -91,8 +91,8 @@ export function BrandHeroTitle({
 const styles = StyleSheet.create({
   credit: {
     fontFamily: "Sora_400Regular",
-    fontSize: 11,
-    lineHeight: 14,
+    fontSize: 13,
+    lineHeight: 18,
     letterSpacing: 0.35,
   },
   navWrap: {
@@ -118,8 +118,8 @@ const styles = StyleSheet.create({
   },
   navCredit: {
     marginTop: 1,
-    fontSize: 10,
-    lineHeight: 12,
+    fontSize: 13,
+    lineHeight: 16,
     letterSpacing: 0.2,
   },
 });

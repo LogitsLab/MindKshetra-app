@@ -26,3 +26,13 @@ export function reflectionsOpen(): boolean {
 export function reportsOpen(): boolean {
   return open(process.env.EXPO_PUBLIC_COMMUNITY_REPORTS_ENABLED);
 }
+
+/**
+ * The weekly live sit (Practice › Together). Open by default, like the web;
+ * EXPO_PUBLIC_SANGHA_LIVE_SIT=off shows the "opens soon" state instead.
+ */
+export function liveSitOpen(): boolean {
+  const raw = process.env.EXPO_PUBLIC_SANGHA_LIVE_SIT;
+  if (raw == null || raw.trim() === "") return true;
+  return ON_VALUES.has(raw.trim().toLowerCase());
+}

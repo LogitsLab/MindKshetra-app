@@ -112,8 +112,8 @@ export function SouthIndianChart({
                   position: "absolute",
                   left: 4,
                   top: 2,
-                  fontSize: 9,
-                  lineHeight: 12,
+                  fontSize: 13,
+                  lineHeight: 16,
                 }}
               >
                 {SIGN_ABBR[sign]}
@@ -124,7 +124,7 @@ export function SouthIndianChart({
                   flexWrap: "wrap",
                   justifyContent: "center",
                   gap: 4,
-                  paddingTop: 10,
+                  paddingTop: 16,
                 }}
               >
                 {items.map((item, i) => (
@@ -132,7 +132,7 @@ export function SouthIndianChart({
                     key={`${item.id}-${i}`}
                     onPress={onPlanetPress ? () => onPlanetPress(item.id) : undefined}
                   >
-                    <Text variant="soft" style={{ color: colors.brassSoft, fontSize: 12 }}>
+                    <Text variant="soft" style={{ color: colors.brassSoft, fontSize: 14, lineHeight: 18 }}>
                       {item.glyph}
                     </Text>
                   </Pressable>

@@ -67,6 +67,8 @@ export type JournalEntry = {
   id: string;
   sloka_id: number | null;
   reflection: string;
+  /** verse | reflection | gratitude | insight */
+  kind?: string | null;
   created_at: string;
 };
 
@@ -154,6 +156,9 @@ export type PanchangDay = {
   isEkadashi: boolean;
   isPurnima: boolean;
   isAmavasya: boolean;
+  /** Sidereal (Lahiri) longitudes at sunrise, on current servers. */
+  sunLongitude?: number;
+  moonLongitude?: number;
   /** Present when the API matched a curated lunar-rule festival. */
   festivals?: PanchangFestival[];
 };

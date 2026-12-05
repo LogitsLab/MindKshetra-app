@@ -95,7 +95,7 @@ export default function TabsLayout() {
 
   // Absolute tab bars must include the bottom inset or Android system nav
   // (3-button / gesture bar) draws on top of the tabs.
-  const bottomInset = Math.max(insets.bottom, Platform.OS === "android" ? 12 : 0);
+  const bottomInset = Math.max(insets.bottom, Platform.OS === "android" ? 12 : Platform.OS === "web" ? 14 : 0);
   const hi = lang === "hi";
   const L = {
     today: hi ? "आज" : "Today",
@@ -116,7 +116,7 @@ export default function TabsLayout() {
           borderTopWidth: 1,
           height: TAB_ROW + bottomInset,
           paddingBottom: bottomInset,
-          paddingTop: 8,
+          paddingTop: 6,
           paddingHorizontal: 4,
           elevation: 0,
         },
@@ -189,13 +189,15 @@ export default function TabsLayout() {
           tabBarLabel: ({ focused }) => <TabLabel label={L.jyotish} focused={focused} />,
         }}
       />
-      {/* Reachable from the tabs, kept off the bar. "You" is the avatar at
-          top right on every tab root; paths live under Practice. */}
-      <Tabs.Screen name="explore/[chapter]" options={{ href: null }} />
-      <Tabs.Screen name="mood/index" options={{ href: null }} />
-      <Tabs.Screen name="mood/[id]" options={{ href: null }} />
-      <Tabs.Screen name="path" options={{ href: null }} />
-      <Tabs.Screen name="profile" options={{ href: null }} />
+      {/* Reachable from the tabs, kept off the bar. A chapter and the
+          feelings are pages of their own (design v3: no tab bar there; a
+          chapter docks "Continue at …"). "You" is the avatar at top right on
+          every tab root; paths live under Practice. */}
+      <Tabs.Screen name="explore/[chapter]" options={{ href: null, tabBarStyle: { display: "none" } }} />
+      <Tabs.Screen name="mood/index" options={{ href: null, tabBarStyle: { display: "none" } }} />
+      <Tabs.Screen name="mood/[id]" options={{ href: null, tabBarStyle: { display: "none" } }} />
+      <Tabs.Screen name="path" options={{ href: null, tabBarStyle: { display: "none" } }} />
+      <Tabs.Screen name="profile" options={{ href: null, tabBarStyle: { display: "none" } }} />
     </Tabs>
   );
 }

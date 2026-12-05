@@ -192,7 +192,7 @@ export function ChapterListenPlayer({
       <View
         style={[
           styles.box,
-          { borderColor: colors.line, backgroundColor: colors.panel },
+          { borderColor: colors.cardEdge, backgroundColor: colors.field },
         ]}
       >
         <Text variant="muted">{t("chapterListenLoading")}</Text>
@@ -205,7 +205,7 @@ export function ChapterListenPlayer({
       <View
         style={[
           styles.box,
-          { borderColor: colors.line, backgroundColor: colors.panel },
+          { borderColor: colors.cardEdge, backgroundColor: colors.field },
         ]}
       >
         <Text variant="muted">{t("chapterListenUnavailable")}</Text>
@@ -233,10 +233,10 @@ export function ChapterListenPlayer({
     <View
       style={[
         styles.box,
-        { borderColor: colors.line, backgroundColor: colors.panel },
+        { borderColor: colors.cardEdge, backgroundColor: colors.field },
       ]}
     >
-      <Text variant="eyebrow" color={colors.brassSoft}>
+      <Text variant="head">
         {t("chapterListenEyebrow")}
       </Text>
       <Text variant="muted" style={{ marginTop: spacing.xs }}>
@@ -284,9 +284,9 @@ export function ChapterListenPlayer({
               status === "idle" && resumeIndex > 0 ? resumeIndex : 0;
             void playFrom(start);
           }}
-          style={[styles.primary, { backgroundColor: colors.brass }]}
+          style={[styles.primary, { backgroundColor: colors.raised }]}
         >
-          <Text color={colors.onBrass}>{label}</Text>
+          <Text style={{ fontFamily: "Sora_600SemiBold", fontSize: 15, lineHeight: 22 }} color={colors.text}>{label}</Text>
         </Pressable>
         {status === "idle" && resumeIndex > 0 ? (
           <Pressable
@@ -354,7 +354,7 @@ export function ChapterListenPlayer({
       ) : (
         <Text
           variant="muted"
-          style={{ marginTop: spacing.sm, fontSize: 12 }}
+          style={{ marginTop: spacing.sm }}
         >
           {t("chapterListenReady").replace("{n}", String(tracks.length))}
           {resumeIndex > 0
@@ -368,15 +368,14 @@ export function ChapterListenPlayer({
 
 const styles = StyleSheet.create({
   box: {
-    marginTop: spacing.md,
-    marginBottom: spacing.sm,
-    padding: spacing.md,
-    borderRadius: radii.lg,
-    borderWidth: StyleSheet.hairlineWidth * 2,
+    padding: 18,
+    borderRadius: radii.xl,
+    borderWidth: 1,
   },
   progressTrack: {
     marginTop: spacing.md,
-    height: 6,
+    height: 3,
+    borderRadius: 2,
     overflow: "hidden",
   },
   progressFill: {
@@ -391,17 +390,17 @@ const styles = StyleSheet.create({
   },
   primary: {
     minHeight: 44,
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.sm,
-    borderRadius: radii.md,
+    paddingHorizontal: 18,
+    borderRadius: 22,
     justifyContent: "center",
   },
   ghost: {
     minHeight: 44,
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.sm,
-    borderRadius: radii.md,
-    borderWidth: StyleSheet.hairlineWidth * 2,
+    minWidth: 44,
+    paddingHorizontal: 16,
+    borderRadius: 22,
+    borderWidth: 1,
+    alignItems: "center",
     justifyContent: "center",
   },
 });

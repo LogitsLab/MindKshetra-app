@@ -4,19 +4,12 @@ appId: app.mindkshetra.mobile
     file: ../helpers/advance-to-auth.yaml
 - extendedWaitUntil:
     visible:
-      id: onboarding-guest
+      id: auth-guest
     timeout: 10000
 - tapOn:
-    id: onboarding-guest
+    id: auth-guest
 - waitForAnimationToEnd
-- runFlow:
-    when:
-      visible:
-        id: onboarding-guest
-    commands:
-      - tapOn:
-          id: onboarding-guest
 - extendedWaitUntil:
     visible:
       id: screen-home
-    timeout: 20000
+    timeout: 30000

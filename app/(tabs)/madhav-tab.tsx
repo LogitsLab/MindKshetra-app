@@ -10,13 +10,13 @@ import { Button } from "@/components/Button";
 import { Icon } from "@/components/Icon";
 import { Chip, ChipWrap, Group, Row, SectionHeading } from "@/components/ui";
 import { YouActions } from "@/components/ScreenHeader";
-import { ConversationRow, Tag, messagesLabel, useConversationActions, whenLabel } from "@/components/madhav/ConversationRows";
-import { chatApi, type ChatSessionRow } from "@/api/endpoints";
+import { ConversationRow, Tag, messagesLabel, useConversationSheet, whenLabel } from "@/components/madhav/ConversationRows";
+import { astrologyApi, chatApi, type ChatSessionRow } from "@/api/endpoints";
 import { useLanguage } from "@/context/LanguageContext";
 import { useMadhav } from "@/context/MadhavContext";
 import { useTheme } from "@/context/ThemeContext";
 import { useFeaturedVerses } from "@/hooks/useFeaturedVerses";
-import { useTr, useYou } from "@/hooks/useYou";
+import { useNum, useTr, useYou } from "@/hooks/useYou";
 import { images } from "@/theme/assets";
 import { spacing } from "@/theme/tokens";
 
@@ -32,10 +32,13 @@ export default function MadhavTabScreen() {
   const { colors } = useTheme();
   const { lang } = useLanguage();
   const tr = useTr();
-  const { initial, isSignedIn } = useYou();
-  const { askAboutVerse, ask } = useMadhav();
+  const num = useNum();
+  const { initial, isSignedIn, isMember } = useYou();
+  const { attachVerse, askAboutChart, ask } = useMadhav();
   const { verses } = useFeaturedVerses();
   const [rows, setRows] = useState<ChatSessionRow[] | null>(null);
+
+  const [selfChart, setSelfChart] = useState<{ id: string; name: string } | null>(null);
 
   const load = useCallback(() => {
     if (!isSignedIn) {
@@ -46,7 +49,16 @@ export default function MadhavTabScreen() {
       .sessions(6)
       .then((r) => setRows(r.sessions ?? []))
       .catch(() => setRows([]));
-  }, [isSignedIn]);
+    if (isMember) {
+      astrologyApi
+        .members()
+        .then((r) => {
+          const m = r.members?.find((x) => x.relationship === "self") ?? r.members?.[0] ?? null;
+          setSelfChart(m ? { id: m.id, name: m.name } : null);
+        })
+        .catch(() => undefined);
+    }
+  }, [isSignedIn, isMember]);
 
   useFocusEffect(
     useCallback(() => {
@@ -54,9 +66,7 @@ export default function MadhavTabScreen() {
     }, [load])
   );
 
-  const onHold = useConversationActions(load, (row) =>
-    router.push({ pathname: "/madhav-history", params: { rename: row.id } })
-  );
+  const { open: onHold, sheets } = useConversationSheet(load);
 
   const votd = verses[0]?.sloka;
   const latest = rows?.[0];
@@ -128,6 +138,18 @@ export default function MadhavTabScreen() {
           </View>
         </View>
 
+        {rows && rows.length === 0 ? (
+          <View style={{ marginTop: 28 }}>
+            <Text variant="title">{tr("Your conversations will appear here", "आपकी बातचीत यहाँ दिखेगी")}</Text>
+            <Text variant="soft" style={{ marginTop: 6 }}>
+              {tr(
+                "Ask about a verse, a decision or a hard day. Each answer names the verses it draws on.",
+                "किसी श्लोक, निर्णय या कठिन दिन के बारे में पूछें। हर उत्तर उन श्लोकों का नाम बताता है जिनसे वह आता है।"
+              )}
+            </Text>
+          </View>
+        ) : null}
+
         {latest ? (
           <>
             <SectionHeading title={tr("Continue", "जारी रखें")} style={{ marginTop: 28 }} />
@@ -187,6 +209,7 @@ export default function MadhavTabScreen() {
           </>
         ) : null}
 
+        {rows && rows.length > 0 ? (
         <View style={styles.note}>
           <Icon name="lock" size={18} color={colors.textMuted} />
           <Text variant="muted" style={{ flex: 1 }}>
@@ -201,6 +224,7 @@ export default function MadhavTabScreen() {
                 )}
           </Text>
         </View>
+        ) : null}
 
         <SectionHeading title={tr("Start with", "इससे शुरू करें")} style={{ marginTop: 28 }} />
         <ChipWrap>
@@ -208,9 +232,9 @@ export default function MadhavTabScreen() {
             <Chip
               size="small"
               icon="book"
-              label={`${tr("Today’s verse", "आज का श्लोक")} · ${votd.chapter}.${votd.verse_number}`}
+              label={`${tr("Today’s verse", "आज का श्लोक")} · ${num(`${votd.chapter}.${votd.verse_number}`)}`}
               onPress={() => {
-                askAboutVerse(votd.id);
+                attachVerse(votd.id);
                 router.push("/madhav?mode=new");
               }}
             />
@@ -219,12 +243,16 @@ export default function MadhavTabScreen() {
             size="small"
             icon="chart"
             label={tr("My chart", "मेरी कुंडली")}
-            onPress={() => router.push("/(tabs)/astrology")}
+            onPress={() => {
+              if (!selfChart) return router.push("/(tabs)/astrology");
+              askAboutChart(selfChart.id, undefined, selfChart.name);
+              router.push("/madhav");
+            }}
           />
           <Chip
             size="small"
             icon="heart"
-            label={tr("How I feel", "मैं कैसा महसूस करता हूँ")}
+            label={tr("How I feel", "मेरा मन कैसा है")}
             onPress={() => router.push("/(tabs)/mood")}
           />
           <Chip
@@ -247,6 +275,7 @@ export default function MadhavTabScreen() {
           />
         </Group>
       </ScrollView>
+      {sheets}
     </Screen>
   );
 }

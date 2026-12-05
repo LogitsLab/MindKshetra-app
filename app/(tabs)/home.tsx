@@ -7,7 +7,7 @@ import { Screen } from "@/components/Screen";
 import { Text } from "@/components/Text";
 import { Button } from "@/components/Button";
 import { Icon } from "@/components/Icon";
-import { Banner, Card, Chip, ChipWrap, Group, Row, SectionHeading } from "@/components/ui";
+import { Card, Chip, ChipWrap, Group, Note, Row, SectionHeading } from "@/components/ui";
 import { YouActions } from "@/components/ScreenHeader";
 import { MoonPhase, SunArc } from "@/components/today/Sky";
 import { progressApi, userApi } from "@/api/endpoints";
@@ -20,8 +20,15 @@ import { useTheme } from "@/context/ThemeContext";
 import { useFeaturedVerses } from "@/hooks/useFeaturedVerses";
 import { useMeditationProgress } from "@/hooks/useMeditationProgress";
 import { usePanchang } from "@/hooks/usePanchang";
-import { useTr, useYou } from "@/hooks/useYou";
-import { getGuestProgress, getGuestStreakCurrent, getSadhanaLog } from "@/storage/local";
+import { useNum, useTr, useYou } from "@/hooks/useYou";
+import { useFocusRefresh } from "@/hooks/useFocusRefresh";
+import { useJourneyRuns } from "@/hooks/useJourneyRun";
+import { PRACTICE_PATHS } from "@/data/paths";
+import { journeyArt } from "@/data/journeyArt";
+import { nakshatraName } from "@/data/jyotishNames";
+import { tithiLabel } from "@/data/panchangNames";
+import { verseIdFor } from "@/utils/verseRef";
+import { getGuestProgress, getGuestStreakCurrent, getPracticeDays, getSadhanaLog, istDayStamp } from "@/storage/local";
 import { images, moodAccent } from "@/theme/assets";
 import { mediaOverlay, spacing } from "@/theme/tokens";
 
@@ -34,11 +41,9 @@ function clock(iso: string | null | undefined): string {
   return m ? `${m[1]}:${m[2]}` : "—";
 }
 
-function localDay(d = new Date()) {
-  const y = d.getFullYear();
-  const m = String(d.getMonth() + 1).padStart(2, "0");
-  const day = String(d.getDate()).padStart(2, "0");
-  return `${y}-${m}-${day}`;
+/** Whole days from one YYYY-MM-DD to another. */
+function daysBetween(a: string, b: string): number {
+  return Math.round((Date.parse(`${b}T00:00:00Z`) - Date.parse(`${a}T00:00:00Z`)) / 86_400_000);
 }
 
 /**
@@ -54,7 +59,8 @@ export default function TodayScreen() {
   const { colors } = useTheme();
   const { lang } = useLanguage();
   const tr = useTr();
-  const { isSignedIn } = useAuth();
+  const num = useNum();
+  const { isSignedIn, isAnonymous } = useAuth();
   const { firstName, initial } = useYou();
   const { setBadgeVerse } = useMadhav();
   const { verses, error: votdError, stale: votdStale } = useFeaturedVerses();
@@ -62,6 +68,9 @@ export default function TodayScreen() {
   const med = useMeditationProgress();
   const [streak, setStreak] = useState(0);
   const [doneToday, setDoneToday] = useState(false);
+  const [practiceDays, setPracticeDays] = useState<string[] | null>(null);
+  const [minutesToday, setMinutesToday] = useState(0);
+  const runs = useJourneyRuns(PRACTICE_PATHS);
   const [saved, setSaved] = useState(false);
   const [cursor, setCursor] = useState<{ chapter: number; verse: number } | null>(null);
 
@@ -79,17 +88,25 @@ export default function TodayScreen() {
     }, [votd, setBadgeVerse])
   );
 
-  useEffect(() => {
-    if (!isSignedIn) {
-      void getGuestStreakCurrent().then(setStreak);
-    } else {
-      userApi
-        .streak()
-        .then((s) => setStreak(s.current ?? 0))
-        .catch(() => undefined);
-    }
-    void getSadhanaLog().then((log) => setDoneToday(log.some((e) => e.occurredOn === localDay())));
-  }, [isSignedIn]);
+  // Tabs stay mounted, so the day's state is read again whenever Today is seen.
+  useFocusRefresh(
+    `today:${isSignedIn}`,
+    async (alive) => {
+      const today = istDayStamp();
+      const [days, log, current] = await Promise.all([
+        getPracticeDays(),
+        getSadhanaLog(),
+        isSignedIn ? userApi.streak().then((r) => r.current ?? 0).catch(() => null) : getGuestStreakCurrent(),
+      ]);
+      if (!alive()) return;
+      const todays = log.filter((e) => e.occurredOn === today);
+      setPracticeDays(days);
+      setDoneToday(days.includes(today) || todays.length > 0);
+      setMinutesToday(Math.round(todays.reduce((sum, e) => sum + (e.durationSec ?? 0), 0) / 60));
+      if (current != null) setStreak(current);
+    },
+    { ttlMs: 0 }
+  );
 
   useEffect(() => {
     let alive = true;
@@ -129,18 +146,42 @@ export default function TodayScreen() {
       : hour < 17
         ? tr("Good afternoon", "नमस्ते")
         : tr("Good evening", "शुभ संध्या");
-  const dateLine = now.toLocaleDateString(hi ? "hi-IN" : "en-GB", {
-    weekday: "long",
-    day: "numeric",
-    month: "long",
-  });
+  const festivalName = festival ? (hi ? festival.labelHi : festival.labelEn) : null;
+  const dateLine = [
+    num(
+      now.toLocaleDateString(hi ? "hi-IN" : "en-GB", {
+        weekday: "long",
+        day: "numeric",
+        month: "long",
+      })
+    ),
+    festivalName,
+  ]
+    .filter(Boolean)
+    .join(" · ");
   const sunrise = panchang?.sunrise ? new Date(panchang.sunrise) : null;
   const sunset = panchang?.sunset ? new Date(panchang.sunset) : null;
   const skyLine = panchang
     ? hi
-      ? `${panchang.tithi} · चंद्र ${panchang.nakshatra} में`
-      : `${panchang.tithi} · Moon in ${panchang.nakshatra}`
+      ? `${tithiLabel(panchang.tithiIndex, "hi")} · चन्द्र ${nakshatraName(panchang.nakshatra, "hi")} में`
+      : `${tithiLabel(panchang.tithiIndex, "en")} · Moon in ${nakshatraName(panchang.nakshatra, "en")}`
     : tr("Today’s sky", "आज का आकाश");
+
+  // Which day this is: the first, a return after a break, done, or ordinary.
+  const today = istDayStamp();
+  const before = (practiceDays ?? []).filter((d) => d < today);
+  const lastDay = before[before.length - 1] ?? null;
+  const firstDay = practiceDays != null && practiceDays.length === 0 && streak === 0 && med.completedDays.length === 0 && !doneToday;
+  const returning = !doneToday && !firstDay && lastDay != null && daysBetween(lastDay, today) >= 3;
+  const offline = Boolean(votdStale || votdError);
+
+  // What to continue: journeys in progress, the course, the Gita.
+  const activeJourneys = PRACTICE_PATHS.filter((p) => runs[p.id] && runs[p.id].completedCount > 0 && runs[p.id].completedCount < p.days_count);
+  const journeyDay = (id: string) => {
+    const path = PRACTICE_PATHS.find((p) => p.id === id);
+    const n = runs[id]?.currentDay ?? 1;
+    return path ? { path, n, day: path.days.find((d) => d.day === n) ?? null } : null;
+  };
 
   const toggleSave = () => {
     if (!votd) return;
@@ -164,6 +205,7 @@ export default function TodayScreen() {
     sittingProgram.days_count || 45,
     Math.max(1, (med.completedDays.length ? Math.max(...med.completedDays) : 0) + 1)
   );
+  const courseSession = sittingProgram.days.find((d) => d.day_number === nextMedDay) ?? null;
 
   const feelings = useMemo(
     () => FEELINGS.map((id) => moods.find((m) => m.id === id)).filter(Boolean) as typeof moods,
@@ -196,7 +238,13 @@ export default function TodayScreen() {
                     marginTop: 4,
                   }}
                 >
-                  {firstName ? `${greeting}, ${firstName}` : greeting}
+                  {firstDay
+                    ? firstName
+                      ? tr(`Welcome, ${firstName}`, `स्वागत है, ${firstName}`)
+                      : tr("Welcome", "स्वागत है")
+                    : firstName
+                      ? `${greeting}, ${firstName}`
+                      : greeting}
                 </Text>
               </View>
               <YouActions initial={initial} onMedia />
@@ -227,19 +275,8 @@ export default function TodayScreen() {
         </View>
 
         <View style={{ paddingHorizontal: spacing.page }}>
-          {votdStale || votdError ? (
-            <Banner
-              style={{ marginTop: 12 }}
-              icon="offline"
-              text={tr(
-                "You’re offline. Today’s verse and practice still work.",
-                "आप ऑफ़लाइन हैं। आज का श्लोक और अभ्यास फिर भी चलते हैं।"
-              )}
-            />
-          ) : null}
-
           {/* The lamp card: the day's verse and practice. */}
-          <Card lamp padded={22} style={{ marginTop: votdStale || votdError ? 12 : -44, paddingTop: 12 }}>
+          <Card lamp padded={22} style={{ marginTop: -44, paddingTop: 12 }}>
             <View style={styles.verseHead}>
               <Text variant="label" color={colors.brassSoft} style={{ flex: 1 }}>
                 {tr("Today’s verse", "आज का श्लोक")}
@@ -299,82 +336,227 @@ export default function TodayScreen() {
               </Pressable>
             ) : null}
             <View style={[styles.cardRule, { backgroundColor: colors.hairline }]} />
-            <View style={styles.practiceHead}>
-              <Text variant="head" style={{ flex: 1 }}>
-                {tr("Today’s practice", "आज का अभ्यास")}
-              </Text>
-              <Text variant="muted">{tr("8 min", "8 मिनट")}</Text>
-            </View>
-            <Text variant="soft" style={{ marginTop: 4 }}>
-              {doneToday
-                ? tr("Done for today. One small next step, if you like.", "आज का अभ्यास हो गया। चाहें तो एक छोटा अगला कदम।")
-                : tr("Check in, this verse, a five-minute sit.", "मन जाँचें, यह श्लोक, पाँच मिनट बैठना।")}
-            </Text>
-            <View style={styles.stepsRow}>
-              <Step icon="heart" label={tr("Check in", "मन जाँचें")} done={doneToday} />
-              <Step icon="book" label={tr("Verse", "श्लोक")} done={doneToday} />
-              <Step icon="sit" label={tr("Sit", "बैठें")} done={doneToday} />
-            </View>
-            <View style={{ marginTop: 16 }}>
-              <Button
-                testID="home-begin-practice"
-                label={
-                  doneToday
-                    ? tr("Sit a little longer", "थोड़ा और बैठें")
-                    : tr("Begin today’s practice", "आज का अभ्यास शुरू करें")
-                }
-                onPress={() => router.push(doneToday ? (`/meditation/${nextMedDay}` as Href) : "/sadhana")}
-              />
-            </View>
-            <Text variant="muted" style={{ textAlign: "center", marginTop: 12 }}>
-              {streak > 1
-                ? tr(`${streak} days in a row. Any practice counts.`, `लगातार ${streak} दिन। कोई भी अभ्यास गिना जाता है।`)
-                : tr("Any practice counts. No pressure.", "कोई भी अभ्यास गिना जाता है। कोई दबाव नहीं।")}
-            </Text>
+            {doneToday ? (
+              <>
+                <View style={styles.practiceHead}>
+                  <Icon name="check" size={18} color={colors.tealGlow} />
+                  <Text variant="head" style={{ flex: 1 }}>
+                    {tr("Today’s practice is done", "आज का अभ्यास हो गया")}
+                  </Text>
+                </View>
+                <Text variant="muted" style={{ marginTop: 4 }}>
+                  {[
+                    streak > 1 ? tr(`${streak} days in a row`, `लगातार ${num(streak)} दिन`) : null,
+                    minutesToday > 0 ? tr(`${minutesToday} minutes`, `${num(minutesToday)} मिनट`) : null,
+                  ]
+                    .filter(Boolean)
+                    .join(" · ") || tr("Any practice counts.", "कोई भी अभ्यास गिना जाता है।")}
+                </Text>
+                {(() => {
+                  const j = activeJourneys[0] ? journeyDay(activeJourneys[0].id) : null;
+                  const next = j
+                    ? {
+                        title: `${hi ? j.path.title_hi : j.path.title_en} · ${tr(`Day ${j.n}`, `दिन ${num(j.n)}`)}`,
+                        body: j.day
+                          ? `${hi ? j.day.title_hi : j.day.title_en}. ${tr(`One verse and ${j.day.minutes} minutes.`, `एक श्लोक और ${num(j.day.minutes)} मिनट।`)}`
+                          : null,
+                        label: tr("Continue the journey", "यात्रा जारी रखें"),
+                        href: `/paths/${j.path.id}` as Href,
+                      }
+                    : courseSession
+                      ? {
+                          title: `${hi ? sittingProgram.title_hi : sittingProgram.title_en} · ${tr(`Day ${nextMedDay}`, `दिन ${num(nextMedDay)}`)}`,
+                          body: `${hi ? courseSession.title_hi : courseSession.title_en}. ${tr(`${courseSession.duration_minutes} minutes.`, `${num(courseSession.duration_minutes)} मिनट।`)}`,
+                          label: tr("Continue the course", "पाठ्यक्रम जारी रखें"),
+                          href: `/meditation/${nextMedDay}` as Href,
+                        }
+                      : null;
+                  if (!next) return null;
+                  return (
+                    <View style={[styles.next, { backgroundColor: colors.tealTint }]}>
+                      <Text variant="label" color={colors.tealGlow}>
+                        {tr("Next, if you like", "आगे, यदि चाहें")}
+                      </Text>
+                      <Text variant="head" style={{ marginTop: 4 }}>
+                        {next.title}
+                      </Text>
+                      {next.body ? (
+                        <Text variant="soft" style={{ marginTop: 2 }}>
+                          {next.body}
+                        </Text>
+                      ) : null}
+                      <Button testID="home-next" style={{ marginTop: 14 }} label={next.label} onPress={() => router.push(next.href)} />
+                    </View>
+                  );
+                })()}
+              </>
+            ) : (
+              <>
+                <View style={styles.practiceHead}>
+                  <Text variant="head" style={{ flex: 1 }}>
+                    {firstDay
+                      ? tr("Your first practice", "आपका पहला अभ्यास")
+                      : returning
+                        ? tr("Welcome back", "फिर से स्वागत है")
+                        : tr("Today’s practice", "आज का अभ्यास")}
+                  </Text>
+                  <Text variant="muted">{firstDay ? tr("5 min", "५ मिनट") : tr("8 min", "८ मिनट")}</Text>
+                </View>
+                <Text variant="soft" style={{ marginTop: 4 }}>
+                  {firstDay
+                    ? tr("Five quiet minutes: notice your mind, read this verse, sit.", "पाँच शांत मिनट: अपने मन को देखें, यह श्लोक पढ़ें, बैठें।")
+                    : returning
+                      ? tr("Begin again, gently. Returning is the practice.", "फिर से, धीरे से शुरू करें। लौट आना ही अभ्यास है।")
+                      : tr("Check in, this verse, a five-minute sit.", "मन जाँचें, यह श्लोक, पाँच मिनट बैठना।")}
+                </Text>
+                {!firstDay && !returning ? (
+                  <View style={styles.stepsRow}>
+                    <Step icon="heart" label={tr("Check in", "मन जाँचें")} />
+                    <Step icon="book" label={tr("Verse", "श्लोक")} />
+                    <Step icon="sit" label={tr("Sit", "बैठें")} />
+                  </View>
+                ) : null}
+                <View style={{ marginTop: 16 }}>
+                  <Button
+                    testID="home-begin-practice"
+                    label={
+                      firstDay
+                        ? tr("Begin your first practice", "अपना पहला अभ्यास शुरू करें")
+                        : returning
+                          ? tr("Begin a short practice", "छोटा अभ्यास शुरू करें")
+                          : tr("Begin today’s practice", "आज का अभ्यास शुरू करें")
+                    }
+                    onPress={() => router.push("/sadhana")}
+                  />
+                </View>
+                <Text variant="muted" style={{ textAlign: "center", marginTop: 12 }}>
+                  {firstDay
+                    ? tr("No streak to keep. Come when you can.", "कोई सिलसिला बनाए रखने की चिंता नहीं। जब हो सके, आइए।")
+                    : returning
+                      ? tr("Your course and journeys kept your place.", "आपके पाठ्यक्रम और यात्राओं ने आपकी जगह सँभाल रखी है।")
+                      : streak > 1
+                        ? tr(`${streak} days in a row. Any practice counts.`, `लगातार ${num(streak)} दिन। कोई भी अभ्यास गिना जाता है।`)
+                        : tr("Any practice counts. No pressure.", "कोई भी अभ्यास गिना जाता है। कोई दबाव नहीं।")}
+                </Text>
+              </>
+            )}
+            {offline ? (
+              <Note icon="offline" style={{ marginTop: 14 }}>
+                {tr(
+                  "You’re offline. Today’s verse and your practices still work. Madhav and charts need a connection.",
+                  "आप ऑफ़लाइन हैं। आज का श्लोक और आपके अभ्यास फिर भी चलते हैं। माधव और कुंडलियों के लिए कनेक्शन चाहिए।"
+                )}
+              </Note>
+            ) : null}
           </Card>
+
+          {festival ? (
+            <Card style={{ marginTop: 16 }}>
+              <Text variant="head">
+                {[festivalName, panchang?.isEkadashi ? tithiLabel(panchang.tithiIndex, lang) : null].filter(Boolean).join(" · ")}
+              </Text>
+              {(hi ? festival.storyHi : festival.storyEn) ? (
+                <Text variant="soft" style={{ marginTop: 6 }}>
+                  {hi ? festival.storyHi : festival.storyEn}
+                </Text>
+              ) : null}
+              <View style={styles.festivalActions}>
+                {(() => {
+                  const ref = festival.verseRef?.match(/^(\d{1,2})(?:\.(\d{1,3}))?$/);
+                  if (!ref) return null;
+                  const chapter = Number(ref[1]);
+                  const verse = ref[2] ? Number(ref[2]) : null;
+                  const id = verse ? verseIdFor({ chapter, verse }) : null;
+                  return (
+                    <Button
+                      testID="home-festival-read"
+                      variant="secondary"
+                      label={verse ? tr(`Read Gita ${chapter}.${verse}`, `गीता ${num(`${chapter}.${verse}`)} पढ़ें`) : tr(`Read chapter ${chapter}`, `अध्याय ${num(chapter)} पढ़ें`)}
+                      onPress={() => router.push((id ? `/sloka/${id}` : `/(tabs)/explore/${chapter}`) as Href)}
+                    />
+                  );
+                })()}
+                {festival.practiceHint === "japa" ? (
+                  <Button testID="home-festival-japa" variant="secondary" label={tr("Count a mala", "एक माला जपें")} onPress={() => router.push("/japa")} />
+                ) : null}
+              </View>
+            </Card>
+          ) : null}
+
+          {firstDay && (!isSignedIn || isAnonymous) ? (
+            <Card style={{ marginTop: 16 }}>
+              <Text variant="head">{tr("Your practice is on this phone", "आपका अभ्यास इसी फ़ोन पर है")}</Text>
+              <Text variant="soft" style={{ marginTop: 6 }}>
+                {tr(
+                  "Save it to an account to keep it on every device. Nothing is lost when you do.",
+                  "इसे हर डिवाइस पर रखने के लिए खाते में सहेजें। ऐसा करने पर कुछ नहीं खोता।"
+                )}
+              </Text>
+              <Button testID="home-save-practice" variant="secondary" style={{ marginTop: 14 }} label={tr("Save my practice", "मेरा अभ्यास सहेजें")} onPress={() => router.push("/sign-in")} />
+            </Card>
+          ) : null}
 
           <SectionHeading title={tr("How is your mind?", "मन कैसा है?")} />
           <ChipWrap>
             {feelings.map((m) => (
               <Chip
                 key={m.id}
+                testID={`home-feeling-${m.id}`}
                 label={hi ? m.labelHi : m.label}
                 dot={moodAccent[m.id]}
                 onPress={() => router.push(`/(tabs)/mood/${m.id}`)}
               />
             ))}
-            <Chip icon="plus" label={tr("More", "और")} onPress={() => router.push("/(tabs)/mood")} />
+            <Chip icon="plus" testID="home-feelings-more" label={tr("More", "और")} onPress={() => router.push("/(tabs)/mood")} />
           </ChipWrap>
 
-          <SectionHeading
-            title={tr("Continue", "जारी रखें")}
-            action={tr("All", "सभी")}
-            onAction={() => router.push("/paths")}
-          />
-          <Group>
-            <Row
-              thumb={images.pathPaths}
-              title={tr("Journeys", "यात्राएँ")}
-              subtitle={tr("Seven days with one feeling", "एक भाव के साथ सात दिन")}
-              onPress={() => router.push("/paths")}
-            />
-            <Row
-              thumb={images.pathMeditation}
-              title={hi ? sittingProgram.title_hi : sittingProgram.title_en}
-              subtitle={tr(`Day ${nextMedDay}`, `दिन ${nextMedDay}`)}
-              onPress={() => router.push(`/meditation/${nextMedDay}` as Href)}
-            />
-            <Row
-              thumb={images.pathExplore}
-              title={tr("Bhagavad Gita", "भगवद्गीता")}
-              subtitle={
-                cursor
-                  ? tr(`Chapter ${cursor.chapter} · continue at ${cursor.chapter}.${cursor.verse}`, `अध्याय ${cursor.chapter} · ${cursor.chapter}.${cursor.verse} से आगे`)
-                  : tr("Begin at chapter 1", "अध्याय 1 से शुरू करें")
-              }
-              onPress={() => router.push(cursor ? (`/(tabs)/explore/${cursor.chapter}` as Href) : "/(tabs)/explore")}
-            />
-          </Group>
+          {!doneToday ? (
+            <>
+              <SectionHeading title={tr("Continue", "जारी रखें")} action={tr("All", "सभी")} onAction={() => router.push("/paths")} />
+              <Group>
+                {activeJourneys.length ? (
+                  activeJourneys.slice(0, 2).map((p) => {
+                    const j = journeyDay(p.id);
+                    return (
+                      <Row
+                        key={p.id}
+                        testID={`home-continue-${p.id}`}
+                        thumb={journeyArt(p.id)}
+                        title={hi ? p.title_hi : p.title_en}
+                        subtitle={[tr(`Day ${j?.n ?? 1}`, `दिन ${num(j?.n ?? 1)}`), j?.day ? (hi ? j.day.title_hi : j.day.title_en) : null].filter(Boolean).join(" · ")}
+                        onPress={() => router.push(`/paths/${p.id}` as Href)}
+                      />
+                    );
+                  })
+                ) : (
+                  <Row
+                    thumb={images.pathPaths}
+                    title={tr("Journeys", "यात्राएँ")}
+                    subtitle={tr("Seven days with one feeling", "एक भाव के साथ सात दिन")}
+                    onPress={() => router.push("/paths")}
+                  />
+                )}
+                <Row
+                  testID="home-continue-course"
+                  thumb={images.pathMeditation}
+                  title={hi ? sittingProgram.title_hi : sittingProgram.title_en}
+                  subtitle={[tr(`Day ${nextMedDay}`, `दिन ${num(nextMedDay)}`), courseSession ? (hi ? courseSession.title_hi : courseSession.title_en) : null].filter(Boolean).join(" · ")}
+                  onPress={() => router.push(`/meditation/${nextMedDay}` as Href)}
+                />
+                <Row
+                  testID="home-continue-gita"
+                  thumb={images.pathExplore}
+                  title={tr("Bhagavad Gita", "भगवद्गीता")}
+                  subtitle={
+                    cursor
+                      ? tr(`Chapter ${cursor.chapter} · continue at ${cursor.chapter}.${cursor.verse}`, `अध्याय ${num(cursor.chapter)} · ${num(`${cursor.chapter}.${cursor.verse}`)} से आगे`)
+                      : tr("Begin at chapter 1", "अध्याय १ से शुरू करें")
+                  }
+                  onPress={() => router.push(cursor ? (`/(tabs)/explore/${cursor.chapter}` as Href) : "/(tabs)/explore")}
+                />
+              </Group>
+            </>
+          ) : null}
         </View>
       </ScrollView>
     </Screen>
@@ -406,11 +588,11 @@ function IconButton({
   );
 }
 
-function Step({ icon, label, done }: { icon: "heart" | "book" | "sit"; label: string; done?: boolean }) {
+function Step({ icon, label }: { icon: "heart" | "book" | "sit"; label: string }) {
   const { colors } = useTheme();
   return (
     <View style={styles.step}>
-      <Icon name={done ? "check" : icon} size={16} color={colors.tealGlow} />
+      <Icon name={icon} size={16} color={colors.tealGlow} />
       <Text variant="muted">{label}</Text>
     </View>
   );
@@ -436,7 +618,9 @@ const styles = StyleSheet.create({
     minHeight: 44,
   },
   cardRule: { height: 1, marginHorizontal: -22, marginVertical: 18 },
-  practiceHead: { flexDirection: "row", alignItems: "baseline" },
+  practiceHead: { flexDirection: "row", alignItems: "center", gap: 8 },
+  next: { marginTop: 16, padding: 14, borderRadius: 16 },
+  festivalActions: { flexDirection: "row", flexWrap: "wrap", gap: 10, marginTop: 14 },
   stepsRow: { flexDirection: "row", gap: 16, marginTop: 10 },
   step: { flexDirection: "row", alignItems: "center", gap: 6 },
 });

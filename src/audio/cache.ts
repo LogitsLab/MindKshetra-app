@@ -64,3 +64,13 @@ export async function localAudioUri(
     return null;
   }
 }
+
+/** Signing out: downloaded recitations leave this phone too. */
+export function clearAudioCache(): void {
+  try {
+    const dir = audioDir();
+    if (dir.exists) dir.delete();
+  } catch {
+    /* nothing cached, or no filesystem (web) */
+  }
+}
