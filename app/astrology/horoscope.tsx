@@ -1,395 +1,211 @@
-import React, { useCallback, useEffect, useMemo, useState } from "react";
-import {
-  ActivityIndicator,
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  View,
-} from "react-native";
+import React, { useEffect, useState } from "react";
+import { StyleSheet, View } from "react-native";
 import { useRouter } from "expo-router";
-import { Screen } from "@/components/Screen";
+import AsyncStorage from "@react-native-async-storage/async-storage";
+import { Page } from "@/components/Page";
 import { Text } from "@/components/Text";
-import { Button } from "@/components/Button";
-import { PredictionsPanel } from "@/components/astrology/PredictionsPanel";
-import { PredictionsStatus } from "@/components/astrology/PredictionsStatus";
-import { EmptyState } from "@/components/SlokaCard";
+import { Card, Chip, ChipWrap, ErrorState, Group, Note, Row, Skeleton, TextLink } from "@/components/ui";
+import { SIGNS } from "@/components/astrology/chartModel";
 import { astrologyApi } from "@/api/endpoints";
-import { usePredictions } from "@/hooks/usePredictions";
 import { useAuth } from "@/context/AuthContext";
 import { useLanguage } from "@/context/LanguageContext";
 import { useTheme } from "@/context/ThemeContext";
-import { radii, spacing } from "@/theme/tokens";
+import { useFocusRefresh } from "@/hooks/useFocusRefresh";
+import { useMemberChart } from "@/hooks/useMemberChart";
+import { usePanchang } from "@/hooks/usePanchang";
+import { useNum, useTr } from "@/hooks/useYou";
+import { houseOrdinal, rashiName } from "@/data/jyotishNames";
+import { MOON_FROM_MOON, houseFromMoon, moonToday } from "@/data/moonTransit";
+import { verseIdFor } from "@/utils/verseRef";
+import { wallClock, weekdayDayMonth } from "@/utils/dates";
 import type { AstrologyMember } from "@/types";
-import {
-  featuredAreaFromChart,
-  type LifeArea,
-  type PredictionsText,
-} from "@/types/astrology";
 
-type RangeTab = "overall" | LifeArea;
+const SIGN_KEY = "mindkshetra-moon-sign";
 
-const RANGE_TABS: RangeTab[] = [
-  "overall",
-  "marriage",
-  "career",
-  "health",
-  "finance",
-];
-
-function areaLabel(area: RangeTab, hi: boolean): string {
-  const en: Record<string, string> = {
-    overall: "Overall",
-    marriage: "Love",
-    career: "Career",
-    health: "Health",
-    finance: "Finance",
-    education: "Education",
-    travel: "Travel",
-  };
-  const hiMap: Record<string, string> = {
-    overall: "समग्र",
-    marriage: "प्रेम",
-    career: "करियर",
-    health: "स्वास्थ्य",
-    finance: "वित्त",
-    education: "शिक्षा",
-    travel: "यात्रा",
-  };
-  return (hi ? hiMap : en)[area] ?? area;
-}
-
+/**
+ * Daily horoscope by Moon sign (design v3: Horoscope). For everyone: pick a
+ * Moon sign (your chart's, when you have one) and read where today's Moon
+ * falls from it. The sign comes from today's Panchang; the words are fixed.
+ */
 export default function HoroscopeScreen() {
   const router = useRouter();
+  const tr = useTr();
+  const num = useNum();
+  const { lang } = useLanguage();
   const { colors } = useTheme();
-  const { lang, t } = useLanguage();
-  const { user } = useAuth();
-  const hi = lang === "hi";
-  const signedIn = Boolean(user && !user.is_anonymous);
-
-  const [members, setMembers] = useState<AstrologyMember[]>([]);
-  const [memberId, setMemberId] = useState<string | null>(null);
-  const [chart, setChart] = useState<Record<string, unknown> | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-  const [range, setRange] = useState<RangeTab>("overall");
-
-  const predictions = usePredictions({
-    language: lang,
-    getRequest: () => (memberId ? { memberId } : null),
-    onChart: (c) => setChart(c),
-  });
+  const { isSignedIn, isAnonymous } = useAuth();
+  const member = isSignedIn && !isAnonymous;
+  const { panchang, loading, error, reload } = usePanchang();
+  const [people, setPeople] = useState<AstrologyMember[] | null>(null);
+  // undefined while the saved choice is read; null when there is none.
+  const [stored, setStored] = useState<number | null | undefined>(undefined);
 
   useEffect(() => {
     let alive = true;
-    (async () => {
-      if (!signedIn) {
-        setLoading(false);
-        return;
-      }
-      try {
-        const res = await astrologyApi.members();
-        if (!alive) return;
-        const list = res.members ?? [];
-        setMembers(list);
-        if (list[0]) setMemberId(list[0].id);
-        else setLoading(false);
-      } catch (e) {
-        if (alive) {
-          setError((e as Error).message);
-          setLoading(false);
-        }
-      }
-    })();
+    AsyncStorage.getItem(SIGN_KEY)
+      .then((v) => {
+        const n = v == null ? NaN : Number(v);
+        if (alive) setStored(Number.isInteger(n) && n >= 0 && n < 12 ? n : null);
+      })
+      .catch(() => alive && setStored(null));
     return () => {
       alive = false;
     };
-  }, [signedIn]);
+  }, []);
 
-  const loadMemberChart = useCallback(
-    async (id: string) => {
-      setLoading(true);
-      setError(null);
-      try {
-        const cRes = await astrologyApi.chart(id).catch(() =>
-          astrologyApi.compute({ memberId: id })
-        );
-        const next = cRes.chart ?? null;
-        setChart(next);
-        const existing = next?.predictionsText as PredictionsText | undefined;
-        if (existing?.portrait) {
-          predictions.seed(lang, existing);
-        } else {
-          void predictions.load();
-        }
-      } catch (e) {
-        setError((e as Error).message);
-      } finally {
-        setLoading(false);
-      }
+  useFocusRefresh(
+    `horoscope:${member}`,
+    async (alive) => {
+      if (!member) return setPeople([]);
+      const r = await astrologyApi.members().catch(() => null);
+      if (alive()) setPeople(r?.members ?? []);
     },
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [lang]
+    { ttlMs: 60_000 }
   );
 
-  useEffect(() => {
-    if (!memberId) return;
-    void loadMemberChart(memberId);
-  }, [memberId, loadMemberChart]);
+  const self = people?.find((m) => m.relationship === "self") ?? null;
+  const selfChart = useMemberChart(self?.id);
+  const chartSign = selfChart.desk?.planets.find((p) => p.id === "moon")?.signIndex ?? null;
+  const chosen = stored ?? chartSign ?? null;
 
-  const featured = useMemo(() => featuredAreaFromChart(chart), [chart]);
+  const pick = (i: number) => {
+    setStored(i);
+    void AsyncStorage.setItem(SIGN_KEY, String(i)).catch(() => undefined);
+  };
 
-  const areaLabels = useMemo(
-    () => ({
-      portrait: hi ? "चित्र" : "Portrait",
-      rulesBanner: t("astroPredRulesBanner"),
-      regenerateHint: t("astroPredRegenerateHint"),
-      strengths: hi ? "शक्तियाँ" : "Strengths",
-      watchouts: hi ? "सावधानियाँ" : "Watchouts",
-      now: hi ? "अभी" : "Now",
-      nearTerm: hi ? "निकट भविष्य" : "Near term",
-      guidance: hi ? "मार्गदर्शन" : "Guidance",
-      featured: hi ? "मुख्य" : "Featured",
-      area: (id: LifeArea) => areaLabel(id, hi),
-    }),
-    [hi, t]
-  );
+  const signName = (i: number) => rashiName(SIGNS[i], lang);
+  const today = panchang ? moonToday(panchang.nakshatra, panchang.pada) : null;
+  const house = today && chosen != null ? houseFromMoon(today.sign, chosen) : null;
+  const reading = house ? MOON_FROM_MOON[house - 1] : null;
+  const ownChart = () => router.push(self ? `/astrology/members/${self.id}/reading` : "/astrology/members/new");
 
-  if (!signedIn) {
-    return (
-      <Screen>
-        <ScrollView contentContainerStyle={styles.pad}>
-          <Text variant="display">{hi ? "राशिफल" : "Horoscope"}</Text>
-          <Text variant="soft" style={{ marginTop: spacing.sm }}>
-            {hi
-              ? "सहेजे चार्ट से अंतर्दृष्टि पढ़ने के लिए साइन इन करें, या गुप्त कुंडली बनाएँ।"
-              : "Sign in to read insights from a saved chart, or cast an incognito chart."}
-          </Text>
-          <View style={{ marginTop: spacing.xl, gap: spacing.sm }}>
-            <Button
-              label={hi ? "गुप्त कुंडली" : "Incognito chart"}
-              onPress={() => router.push("/astrology/incognito")}
-            />
-            <Button
-              label={hi ? "खाता" : "Account"}
-              variant="ghost"
-              onPress={() => router.push("/account")}
-            />
-          </View>
-        </ScrollView>
-      </Screen>
-    );
-  }
+  const where = (): string => {
+    if (!today || !house || !panchang) return "";
+    const time = wallClock(panchang.nakshatraEndsAt, lang, panchang.date);
+    const sign = signName(today.sign);
+    const next = signName(today.next);
+    const ord = houseOrdinal(house, lang);
+    if (lang === "hi") {
+      const place = house === 1 ? "आपकी अपनी राशि में" : `${sign} में, आपकी चन्द्र राशि से ${ord} भाव में`;
+      if (today.change === "at" && time) return `चन्द्रमा ${time} तक ${place} है; फिर ${next} में जाएगा।`;
+      if (today.change === "before" && time) return `चन्द्रमा ${place} है, और ${time} से पहले ${next} में जाएगा।`;
+      return `चन्द्रमा ${place} है।`;
+    }
+    const place = house === 1 ? "in your own sign" : `in ${sign}, the ${ord} from your Moon sign,`;
+    if (today.change === "at" && time) return `The Moon is ${place} until ${time}, then moves into ${next}.`;
+    if (today.change === "before" && time) return `The Moon is ${place} and moves into ${next} before ${time}.`;
+    return `The Moon is ${place.replace(/,$/, "")}.`;
+  };
 
-  if (loading && !chart) {
-    return (
-      <Screen>
-        <ActivityIndicator
-          color={colors.brass}
-          style={{ marginTop: spacing.xl }}
-        />
-      </Screen>
-    );
-  }
+  const dateLine = [
+    panchang ? weekdayDayMonth(panchang.date, lang) : weekdayDayMonth(new Date(), lang),
+    tr("by Moon sign", "चन्द्र राशि से"),
+  ].join(" · ");
 
-  if (!memberId && !loading) {
-    return (
-      <Screen>
-        <ScrollView contentContainerStyle={styles.pad}>
-          <Text variant="display">{hi ? "राशिफल" : "Horoscope"}</Text>
-          <Text variant="soft" style={{ marginTop: spacing.sm }}>
-            {hi
-              ? "पढ़ने के लिए सदस्य चार्ट सहेजें।"
-              : "Save a member chart to read horoscope insights."}
-          </Text>
-          <View style={{ marginTop: spacing.xl, gap: spacing.sm }}>
-            <Button
-              label={hi ? "सदस्य जोड़ें" : "Add member"}
-              onPress={() => router.push("/astrology/members/new")}
-            />
-            <Button
-              label={hi ? "गुप्त कुंडली" : "Incognito chart"}
-              variant="ghost"
-              onPress={() => router.push("/astrology/incognito")}
-            />
-          </View>
-        </ScrollView>
-      </Screen>
-    );
-  }
-
-  if (error && !chart) {
-    return (
-      <Screen>
-        <EmptyState
-          title={t("couldntLoad")}
-          body={error}
-          actionLabel={t("retry")}
-          onAction={() => {
-            if (memberId) void loadMemberChart(memberId);
-          }}
-        />
-      </Screen>
-    );
-  }
-
-  const areaRow =
-    range !== "overall" && predictions.predictions
-      ? predictions.predictions.areas[range]
-      : null;
+  const ref = reading ? `${reading.verse.chapter}.${reading.verse.verse}` : "";
+  const verseId = reading ? verseIdFor(reading.verse) : null;
 
   return (
-    <Screen>
-      <ScrollView contentContainerStyle={styles.pad}>
-        <Text variant="display">{hi ? "राशिफल" : "Horoscope"}</Text>
-        <Text variant="soft" style={{ marginTop: spacing.sm }}>
-          {hi
-            ? "मार्गदर्शन आपके चार्ट तथ्यों से आता है — कल्पित ग्रह नहीं।"
-            : "Guidance is narrated from your chart facts — never invented placements."}
+    <Page testID="screen-horoscope" title={tr("Daily horoscope", "दैनिक राशिफल")} fallback="/(tabs)/astrology" badge>
+      <Text variant="muted" style={{ textAlign: "center", marginTop: 6 }}>
+        {dateLine}
+      </Text>
+
+      <View accessibilityRole="radiogroup" accessibilityLabel={tr("Moon sign", "चन्द्र राशि")} style={{ marginTop: 16 }}>
+        <ChipWrap>
+          {SIGNS.map((s, i) => (
+            <Chip key={s} size="small" testID={`horoscope-sign-${s}`} label={signName(i)} selected={chosen === i} onPress={() => pick(i)} />
+          ))}
+        </ChipWrap>
+      </View>
+
+      {chosen != null && chartSign === chosen ? (
+        <Text variant="muted" style={{ marginTop: 10 }}>
+          {tr(`${signName(chosen)} is your Moon sign, from your chart.`, `${signName(chosen)} आपकी चन्द्र राशि है, आपकी कुंडली से।`)}
         </Text>
-
-        <ScrollView
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          style={{ marginTop: spacing.md }}
-          contentContainerStyle={{ gap: spacing.xs }}
-        >
-          {members.map((m) => (
-            <Pressable
-              key={m.id}
-              onPress={() => setMemberId(m.id)}
-              style={[
-                styles.chip,
-                {
-                  borderColor:
-                    memberId === m.id ? colors.brass : colors.line,
-                  backgroundColor:
-                    memberId === m.id ? colors.brass + "22" : "transparent",
-                },
-              ]}
-            >
-              <Text
-                variant="muted"
-                style={{
-                  color: memberId === m.id ? colors.brassSoft : colors.textMuted,
-                }}
-              >
-                {m.name}
-              </Text>
-            </Pressable>
-          ))}
-        </ScrollView>
-
-        <View style={[styles.rangeRow, { borderColor: colors.line }]}>
-          {RANGE_TABS.map((tab) => (
-            <Pressable
-              key={tab}
-              onPress={() => setRange(tab)}
-              style={[
-                styles.rangeTab,
-                range === tab && { backgroundColor: colors.brass },
-              ]}
-            >
-              <Text
-                variant="muted"
-                style={{
-                  color: range === tab ? colors.onBrass : colors.textMuted,
-                  fontSize: 11,
-                }}
-              >
-                {areaLabel(tab, hi)}
-              </Text>
-            </Pressable>
-          ))}
-        </View>
-
-        {predictions.busy && !predictions.predictions ? (
-          <PredictionsStatus
-            busy
-            stage={predictions.stage}
-            error={null}
-            errorKind={null}
-            retryAfterSec={null}
-            onRetry={() => void predictions.load()}
-          />
-        ) : !predictions.predictions ? (
-          <View style={{ marginTop: spacing.lg, gap: spacing.sm }}>
-            <Text variant="soft">
-              {predictions.error ||
-                (hi
-                  ? "चार्ट तथ्यों से अंतर्दृष्टि बनाएँ।"
-                  : "Generate insights from chart facts.")}
-            </Text>
-            <Button
-              label={hi ? "राशिफल बनाएँ" : "Generate horoscope"}
-              onPress={() => void predictions.load()}
-            />
-          </View>
-        ) : range === "overall" ? (
-          <View style={{ marginTop: spacing.lg }}>
-            <PredictionsPanel
-              predictions={predictions.predictions}
-              featuredArea={featured}
-              detailed
-              labels={areaLabels}
-            />
-          </View>
-        ) : areaRow ? (
-          <View style={{ marginTop: spacing.lg, gap: spacing.sm }}>
-            <Text variant="title">
-              {areaRow.headline || areaLabel(range, hi)}
-            </Text>
-            <Text variant="soft">{areaRow.overview}</Text>
-            <Text variant="eyebrow">{areaLabels.now}</Text>
-            <Text variant="body">{areaRow.now}</Text>
-            <Text variant="eyebrow">{areaLabels.nearTerm}</Text>
-            <Text variant="body">{areaRow.nearTerm}</Text>
-            {areaRow.guidance ? (
-              <Text variant="soft" style={{ color: colors.brassSoft }}>
-                {areaRow.guidance}
-              </Text>
-            ) : null}
-          </View>
-        ) : (
-          <Text variant="muted" style={{ marginTop: spacing.lg }}>
-            {hi
-              ? "इस क्षेत्र के लिए अभी पाठ उपलब्ध नहीं।"
-              : "No reading for this area yet."}
-          </Text>
-        )}
-
-        <Button
-          label={hi ? "पूर्ण चार्ट" : "Open full chart"}
-          variant="ghost"
-          style={{ marginTop: spacing.xl }}
-          onPress={() =>
-            memberId
-              ? router.push(`/astrology/members/${memberId}`)
-              : router.push("/(tabs)/astrology")
-          }
+      ) : chartSign != null ? (
+        <TextLink
+          style={{ marginTop: 6 }}
+          testID="horoscope-use-chart"
+          label={tr(`Your chart puts your Moon in ${signName(chartSign)} · use it`, `आपकी कुंडली में चन्द्रमा ${signName(chartSign)} में है · यही चुनें`)}
+          onPress={() => pick(chartSign)}
         />
-      </ScrollView>
-    </Screen>
+      ) : null}
+
+      {loading || stored === undefined ? (
+        <Skeleton lines={5} style={{ marginTop: 18 }} />
+      ) : !panchang || !today ? (
+        <ErrorState
+          title={tr("Today’s sky didn’t load", "आज का आकाश लोड नहीं हुआ")}
+          body={
+            error
+              ? tr("Check your connection and try again.", "कनेक्शन देखें और फिर कोशिश करें।")
+              : tr("Today’s Moon couldn’t be read. Try again in a moment.", "आज का चन्द्रमा पढ़ा नहीं जा सका। थोड़ी देर में फिर कोशिश करें।")
+          }
+          retryLabel={tr("Try again", "फिर कोशिश करें")}
+          onRetry={reload}
+        />
+      ) : chosen == null || !reading ? (
+        <Card style={{ marginTop: 18 }}>
+          <Text variant="title">{tr("Choose your Moon sign", "अपनी चन्द्र राशि चुनें")}</Text>
+          <Text variant="soft" style={{ marginTop: 6 }}>
+            {tr(
+              "Your Moon sign is the sign the Moon was in when you were born. Pick it above to read today. If you don’t know it, your chart will tell you.",
+              "चन्द्र राशि वह राशि है जिसमें आपके जन्म के समय चन्द्रमा था। आज का पठन पढ़ने के लिए ऊपर चुनें। यदि आप नहीं जानते, आपकी कुंडली बता देगी।"
+            )}
+          </Text>
+          <TextLink style={{ marginTop: 6 }} label={tr("Cast your chart", "अपनी कुंडली बनाएँ")} onPress={() => router.push("/astrology/members/new")} />
+        </Card>
+      ) : (
+        <Card lamp style={{ marginTop: 18 }}>
+          <Text variant="label" color={colors.brassSoft}>
+            {tr(`Today, for Moon in ${signName(chosen)}`, `आज, चन्द्र राशि ${signName(chosen)} के लिए`)}
+          </Text>
+          <Text variant="title" accessibilityRole="header" style={{ marginTop: 8 }}>
+            {tr(reading.head[0], reading.head[1])}
+          </Text>
+          <Text variant="soft" style={{ marginTop: 8 }}>
+            {`${where()} ${tr(reading.body[0], reading.body[1])}`}
+          </Text>
+          <View style={[styles.action, { backgroundColor: colors.tealTint }]}>
+            <Text variant="label" color={colors.tealGlow}>
+              {tr("One small action today", "आज एक छोटा कदम")}
+            </Text>
+            <Text variant="body" style={{ marginTop: 4 }}>
+              {tr(reading.action[0], reading.action[1])}
+            </Text>
+          </View>
+          {verseId != null ? (
+            <TextLink
+              style={{ marginTop: 8 }}
+              testID="horoscope-verse"
+              label={tr(`Gita ${ref} · ${reading.verseLabel[0]}`, `गीता ${num(ref)} · ${reading.verseLabel[1]}`)}
+              onPress={() => router.push(`/sloka/${verseId}`)}
+            />
+          ) : null}
+        </Card>
+      )}
+
+      <Group style={{ marginTop: 16 }}>
+        <Row
+          icon="chart"
+          testID="horoscope-own-chart"
+          title={tr("Read your own chart instead", "इसके बजाय अपनी कुंडली पढ़ें")}
+          subtitle={tr("A sign reading is broad; your chart is personal", "राशि का पठन व्यापक है; आपकी कुंडली व्यक्तिगत है")}
+          onPress={ownChart}
+        />
+      </Group>
+
+      <Note center style={{ marginTop: 16 }}>
+        {tr(
+          "Informational only, never medical, legal or financial advice. Swiss Ephemeris · Lahiri.",
+          "केवल जानकारी के लिए, कभी चिकित्सा, क़ानूनी या आर्थिक सलाह नहीं। स्विस एफमेरिस · लाहिड़ी।"
+        )}
+      </Note>
+    </Page>
   );
 }
 
 const styles = StyleSheet.create({
-  pad: { padding: spacing.lg, paddingBottom: spacing.xxl },
-  chip: {
-    borderWidth: 1,
-    borderRadius: radii.sm,
-    paddingHorizontal: spacing.sm,
-    paddingVertical: spacing.xs,
-  },
-  rangeRow: {
-    marginTop: spacing.md,
-    flexDirection: "row",
-    flexWrap: "wrap",
-    borderWidth: 1,
-    borderRadius: radii.sm,
-    overflow: "hidden",
-  },
-  rangeTab: {
-    paddingHorizontal: spacing.sm,
-    paddingVertical: spacing.xs + 2,
-  },
+  action: { marginTop: 14, paddingVertical: 12, paddingHorizontal: 14, borderRadius: 16 },
 });

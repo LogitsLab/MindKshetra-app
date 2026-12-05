@@ -156,6 +156,9 @@ export type PanchangDay = {
   isEkadashi: boolean;
   isPurnima: boolean;
   isAmavasya: boolean;
+  /** Sidereal (Lahiri) longitudes at sunrise, on current servers. */
+  sunLongitude?: number;
+  moonLongitude?: number;
   /** Present when the API matched a curated lunar-rule festival. */
   festivals?: PanchangFestival[];
 };

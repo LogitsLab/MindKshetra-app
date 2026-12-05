@@ -1,108 +1,114 @@
 import React, { useEffect, useState } from "react";
-import { Pressable, StyleSheet, View } from "react-native";
+import { StyleSheet, View } from "react-native";
 import { useRouter } from "expo-router";
-import { Panel } from "@/components/Panel";
 import { Text } from "@/components/Text";
+import { Button } from "@/components/Button";
+import { Card, TextLink } from "@/components/ui";
 import { astrologyApi } from "@/api/endpoints";
 import { useLanguage } from "@/context/LanguageContext";
 import { useTheme } from "@/context/ThemeContext";
-import { spacing } from "@/theme/tokens";
+import { useNum, useTr } from "@/hooks/useYou";
 
-type PracticeCard = {
+/**
+ * Pressure → practice (design v3: Jyotish "Today, for you", Reading): the
+ * chart's leading tension, one verse and one small action. Fail-soft: if the
+ * card can't be had, nothing is drawn.
+ */
+export type PracticeCardData = {
   area: string;
   fact: string;
-  /** Present when the fact comes from a bilingual agreement. */
   factHi?: string;
   timing: string | null;
   actionIndex: number;
   verse: { id: number; ref: string; english: string; hindi: string };
 };
 
-/**
- * Pressure → Practice: leading chart tension, one verse, one small action.
- * Fail-soft — any fetch problem and the card simply isn't there.
- */
-export function PressurePracticeCard({ memberId }: { memberId: string }) {
-  const router = useRouter();
-  const { colors } = useTheme();
-  const { t, lang } = useLanguage();
-  const [card, setCard] = useState<PracticeCard | null>(null);
-
+export function usePracticeCard(memberId: string | null | undefined) {
+  const [card, setCard] = useState<PracticeCardData | null>(null);
   useEffect(() => {
+    if (!memberId) {
+      setCard(null);
+      return;
+    }
     let cancelled = false;
-    setCard(null);
     astrologyApi
       .practiceCard(memberId)
       .then((data) => {
-        if (!cancelled && data?.verse) setCard(data as PracticeCard);
+        if (!cancelled && data?.verse) setCard(data as PracticeCardData);
       })
-      .catch(() => {});
+      .catch(() => undefined);
     return () => {
       cancelled = true;
     };
   }, [memberId]);
+  return card;
+}
 
+export function PressurePracticeCard({
+  memberId,
+  name,
+  variant = "reading",
+  onOpenReading,
+}: {
+  memberId: string;
+  name?: string;
+  /** "today": the Jyotish tab's card with its own primary; "reading": inside a reading. */
+  variant?: "today" | "reading";
+  onOpenReading?: () => void;
+}) {
+  const router = useRouter();
+  const tr = useTr();
+  const num = useNum();
+  const { t, lang } = useLanguage();
+  const { colors } = useTheme();
+  const card = usePracticeCard(memberId);
   if (!card) return null;
-
-  const actionLabel =
-    t(`ppAction_${card.area}_${card.actionIndex}` as never) || card.fact;
+  const action = t(`ppAction_${card.area}_${card.actionIndex}` as never) || card.fact;
+  const fact = lang === "hi" && card.factHi ? card.factHi : card.fact;
   const excerptSource = lang === "hi" ? card.verse.hindi : card.verse.english;
-  const excerpt =
-    excerptSource.length > 180
-      ? `${excerptSource.slice(0, 180).trimEnd()}…`
-      : excerptSource;
+  const excerpt = excerptSource.length > 160 ? `${excerptSource.slice(0, 160).trimEnd()}…` : excerptSource;
 
   return (
-    <Panel style={{ marginTop: spacing.md }}>
-      <Text variant="eyebrow" color={colors.brassSoft}>
-        {t("ppEyebrow")}
+    <Card lamp style={{ marginTop: 16 }}>
+      <Text variant="label" color={colors.brassSoft}>
+        {variant === "today"
+          ? name
+            ? tr(`Today, for you · ${name}`, `आज, आपके लिए · ${name}`)
+            : tr("Today, for you", "आज, आपके लिए")
+          : tr("Pressure → practice", "दबाव → अभ्यास")}
       </Text>
-      <Text variant="body" style={{ marginTop: spacing.sm }}>
-        {lang === "hi" && card.factHi ? card.factHi : card.fact}
+      <Text variant="title" style={{ marginTop: 6 }}>
+        {fact}
       </Text>
       {card.timing ? (
-        <Text variant="muted" style={{ marginTop: spacing.xs }}>
+        <Text variant="muted" style={{ marginTop: 4 }}>
           {card.timing}
         </Text>
       ) : null}
-
-      <View style={[styles.divider, { borderTopColor: colors.line }]}>
+      <View style={[styles.split, { borderTopColor: colors.line }]}>
         <Text variant="soft">{excerpt}</Text>
-        <Pressable
-          accessibilityRole="link"
+        <TextLink
+          label={tr(`Gita ${card.verse.ref} · read the full verse`, `गीता ${num(card.verse.ref)} · पूरा श्लोक पढ़ें`)}
           onPress={() => router.push(`/sloka/${card.verse.id}`)}
-          style={({ pressed }) => [{ marginTop: spacing.sm, opacity: pressed ? 0.6 : 1 }]}
-        >
-          <Text
-            variant="muted"
-            color={colors.brassSoft}
-            style={{ fontFamily: "Fraunces_500Medium" }}
-          >
-            {card.verse.ref} · {t("ppReadVerse")}
-          </Text>
-        </Pressable>
+        />
       </View>
-
-      <View style={[styles.divider, { borderTopColor: colors.line }]}>
-        <Text variant="eyebrow" color={colors.textMuted}>
-          {t("ppActionLabel")}
-        </Text>
-        <Text variant="soft" style={{ marginTop: spacing.sm }}>
-          {actionLabel}
+      <View style={[styles.split, { borderTopColor: colors.line }]}>
+        <Text variant="label">{tr("One small action today", "आज एक छोटा कदम")}</Text>
+        <Text variant="body" style={{ marginTop: 4 }}>
+          {action}
         </Text>
       </View>
-
-      <Text variant="muted" style={{ marginTop: spacing.md, fontSize: 12 }}>
-        {t("ppProvenance")}
-      </Text>
-    </Panel>
+      {variant === "today" && onOpenReading ? (
+        <Button testID="jyotish-open-reading" style={{ marginTop: 16 }} label={tr("Open today’s reading", "आज का पठन खोलें")} onPress={onOpenReading} />
+      ) : (
+        <Text variant="muted" style={{ marginTop: 12 }}>
+          {tr("Read alongside your chart, a companion, not a verdict.", "कुंडली के साथ पढ़ा गया, एक साथी, कोई फ़ैसला नहीं।")}
+        </Text>
+      )}
+    </Card>
   );
 }
 
 const styles = StyleSheet.create({
-  divider: {
-    marginTop: spacing.md,
-    paddingTop: spacing.md,
-    borderTopWidth: StyleSheet.hairlineWidth * 2,
-  },
+  split: { marginTop: 14, paddingTop: 14, borderTopWidth: StyleSheet.hairlineWidth },
 });

@@ -76,7 +76,7 @@ export default function PanchangCityScreen() {
 
   const pick = (c: PanchangCity) => {
     void choose(c.name === DEFAULT_PANCHANG_CITY.name && c.lat === DEFAULT_PANCHANG_CITY.lat ? null : c).then(() =>
-      router.back()
+      router.canGoBack() ? router.back() : router.replace("/panchang")
     );
   };
 
@@ -109,7 +109,7 @@ export default function PanchangCityScreen() {
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={tr("Back", "वापस")}
-          onPress={() => router.back()}
+          onPress={() => (router.canGoBack() ? router.back() : router.replace("/panchang"))}
           style={[styles.back, { backgroundColor: colors.raised }]}
         >
           <Icon name="chevronLeft" size={20} color={colors.text} />

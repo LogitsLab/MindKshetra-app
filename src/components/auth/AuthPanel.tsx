@@ -40,6 +40,11 @@ export type AuthPanelProps = {
   initialProblem?: "expired" | null;
   /** Over a painting (first run): ivory text. */
   onMedia?: boolean;
+  /** Replace the heading and its line (a sheet that asks for an account). */
+  title?: string;
+  body?: string;
+  /** The quiet link under "or" when there is no guest path ("Just look this time"). */
+  alternative?: { label: string; onPress: () => void };
 };
 
 function isOffline(message: string): boolean {
@@ -64,6 +69,9 @@ export function AuthPanel({
   onIntro,
   initialProblem = null,
   onMedia = false,
+  title: titleOverride,
+  body: bodyOverride,
+  alternative,
 }: AuthPanelProps) {
   const tr = useTr();
   const num = useNum();
@@ -187,9 +195,11 @@ export function AuthPanel({
       : null;
 
   const title =
-    intent === "signin" ? tr("Welcome back", "फिर से स्वागत है") : tr("Save your path", "अपना मार्ग सहेजें");
+    titleOverride ??
+    (intent === "signin" ? tr("Welcome back", "फिर से स्वागत है") : tr("Save your path", "अपना मार्ग सहेजें"));
   const body =
-    intent === "signin"
+    bodyOverride ??
+    (intent === "signin"
       ? tr(
           "Sign in to bring back your practice, saved verses, reflections and conversations with Madhav.",
           "अपना अभ्यास, सहेजे श्लोक, चिंतन और माधव से बातचीत वापस लाने के लिए साइन इन करें।"
@@ -197,7 +207,7 @@ export function AuthPanel({
       : tr(
           "New or returning, the same buttons work: the first time, they create your account. Bookmarks, reflections and your chats with Madhav then follow you to every device.",
           "नए हों या लौटे हों, यही बटन काम करते हैं: पहली बार में ये आपका खाता बनाते हैं। फिर बुकमार्क, चिंतन और माधव से आपकी बातें हर डिवाइस पर साथ रहती हैं।"
-        );
+        ));
 
   const guestLabel = guestFailed
     ? tr("Enter MindKshetra", "MindKshetra में प्रवेश करें")
@@ -416,6 +426,15 @@ export function AuthPanel({
             />
           )}
         </>
+      ) : null}
+
+      {alternative && view !== "linkSent" ? (
+        <TextLink
+          testID="auth-alternative"
+          label={alternative.label}
+          onPress={alternative.onPress}
+          style={[styles.center, { marginTop: 12 }]}
+        />
       ) : null}
 
       {onIntro && view === "buttons" ? (

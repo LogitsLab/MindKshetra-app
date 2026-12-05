@@ -8,6 +8,7 @@ import { RecitationBar } from "@/components/RecitationBar";
 import { ShareVerseSheet } from "@/components/gita/ShareVerseSheet";
 import { Card, ErrorState, Group, IconButton, Row, SectionHeading, Segmented } from "@/components/ui";
 import { plainWordsFor } from "@/data/plainWords";
+import { nakshatraName } from "@/data/jyotishNames";
 import { loreForPanchang, pickBlurb } from "@/data/panchangLore";
 import { promptForTags } from "@/data/reflectionPrompts";
 import { useLanguage } from "@/context/LanguageContext";
@@ -113,10 +114,10 @@ export default function VerseOfTheDayScreen() {
   const why = nakshatra
     ? [
         until
-          ? tr(`The Moon is in ${nakshatra} until ${until}.`, `चंद्र ${n(until)} तक ${nakshatra} में है।`)
+          ? tr(`The Moon is in ${nakshatraName(nakshatra, "en")} until ${until}.`, `चन्द्रमा ${n(until)} तक ${nakshatraName(nakshatra, "hi")} में है।`)
           : isToday
-            ? tr(`The Moon is in ${nakshatra} today.`, `आज चंद्र ${nakshatra} में है।`)
-            : tr(`The Moon was in ${nakshatra}.`, `चंद्र ${nakshatra} में था।`),
+            ? tr(`The Moon is in ${nakshatraName(nakshatra, "en")} today.`, `आज चन्द्रमा ${nakshatraName(nakshatra, "hi")} में है।`)
+            : tr(`The Moon was in ${nakshatraName(nakshatra, "en")}.`, `चन्द्रमा ${nakshatraName(nakshatra, "hi")} में था।`),
         lore,
       ]
         .filter(Boolean)

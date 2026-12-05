@@ -582,6 +582,11 @@ export const panchangApi = {
     const q = coordQuery(at);
     return apiFetch<PanchangDay>(`/api/panchang${q ? `?${q}` : ""}`);
   },
+  /** Any one day (YYYY-MM-DD), for the same city as today's view. */
+  day: (date: string, at?: { lat: number; lng: number } | null) => {
+    const q = [`date=${encodeURIComponent(date)}`, coordQuery(at)].filter(Boolean).join("&");
+    return apiFetch<PanchangDay>(`/api/panchang?${q}`);
+  },
   /** Month calendar — `month` as YYYY-MM, for the same city as the day view. */
   calendar: (month: string, at?: { lat: number; lng: number } | null) =>
     apiFetch<{
@@ -590,13 +595,23 @@ export const panchangApi = {
       days: Array<{
         date: string;
         tithi: string;
+        tithiIndex?: number;
         nakshatra: string;
         vaar: string;
         isEkadashi?: boolean;
         isPurnima?: boolean;
         isAmavasya?: boolean;
       }>;
-      observances: Array<{ date: string; name: string; kind?: string }>;
+      /** The server names each one in `label` ("Shukla Ekadashi", "Gita Jayanti"). */
+      observances: Array<{
+        date: string;
+        kind?: "ekadashi" | "purnima" | "amavasya" | "sankranti" | "festival" | string;
+        label?: string;
+        /** Older payloads. */
+        name?: string;
+        festivalId?: string;
+        verseRef?: string;
+      }>;
     }>(
       `/api/panchang/calendar?month=${encodeURIComponent(month)}${at ? `&${coordQuery(at)}` : ""}`
     ),
@@ -779,6 +794,12 @@ export const astrologyApi = {
     apiFetch<{ member: AstrologyMember }>(`/api/astrology/members/${id}`),
   deleteMember: (id: string) =>
     apiFetch<{ ok: boolean }>(`/api/astrology/members/${id}`, { method: "DELETE" }),
+  /** Edit birth details; the chart and its reading are prepared again. */
+  updateMember: (id: string, body: Record<string, unknown>) =>
+    apiFetch<{ member: AstrologyMember }>(`/api/astrology/members/${id}`, {
+      method: "PATCH",
+      body: JSON.stringify(body),
+    }),
   chart: (id: string) =>
     apiFetch<{ chart: Record<string, unknown> }>(`/api/astrology/members/${id}/chart`),
   practiceCard: (memberId: string) =>
