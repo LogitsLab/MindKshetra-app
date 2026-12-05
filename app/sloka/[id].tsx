@@ -38,7 +38,6 @@ import { useNum, useTr } from "@/hooks/useYou";
 import {
   cacheVerse,
   getCachedVerse,
-  getGuestProgress,
   markGuestComplete,
   queuePendingProgress,
   setGuestCursor,

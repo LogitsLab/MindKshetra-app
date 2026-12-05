@@ -60,7 +60,7 @@ export function YouActions({ initial, onMedia = false }: { initial: string; onMe
   return (
     <View style={styles.you}>
       <FluteSwitch onMedia={onMedia} />
-      <Avatar initial={initial} onMedia={onMedia} onPress={() => router.push("/profile")} />
+      <Avatar testID="you-avatar" initial={initial} onMedia={onMedia} onPress={() => router.push("/profile")} />
     </View>
   );
 }

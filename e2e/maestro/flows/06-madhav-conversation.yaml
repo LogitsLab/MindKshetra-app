@@ -1,0 +1,38 @@
+appId: app.mindkshetra.mobile
+name: Madhav tab, a new conversation, incognito
+tags:
+  - core
+---
+- launchApp
+- runFlow:
+    file: ../helpers/wait-for-app.yaml
+- runFlow:
+    when:
+      visible:
+        id: onboarding-continue
+    file: ../helpers/complete-onboarding.yaml
+- tapOn:
+    id: tab-madhav
+- assertVisible:
+    id: screen-madhav-tab
+- tapOn:
+    id: madhav-new
+- assertVisible:
+    id: screen-madhav
+- assertVisible:
+    id: madhav-input
+- tapOn:
+    id: madhav-input
+- inputText: "Explain 2.47 simply"
+- hideKeyboard:
+    optional: true
+- assertVisible:
+    id: madhav-send
+- tapOn:
+    id: madhav-incognito
+- assertVisible:
+    id: madhav-incognito
+- tapOn:
+    id: madhav-close
+- assertVisible:
+    id: screen-madhav-tab

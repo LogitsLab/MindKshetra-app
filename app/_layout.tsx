@@ -1,7 +1,7 @@
 import "react-native-reanimated";
 import React, { useCallback, useEffect, useState } from "react";
-import { View } from "react-native";
-import { Stack } from "expo-router";
+import { Pressable, Text as RNText, View } from "react-native";
+import { Stack, type ErrorBoundaryProps } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { KeyboardProvider } from "react-native-keyboard-controller";
@@ -90,6 +90,45 @@ function RootNavigator() {
       </Stack>
       {!onOnboarding ? <AskMadhavBadge /> : null}
     </>
+  );
+}
+
+/**
+ * When a screen fails to render (design v3: LoadError). This sits outside the
+ * providers, so it speaks both languages and uses the palette directly.
+ */
+export function ErrorBoundary({ retry }: ErrorBoundaryProps) {
+  return (
+    <View style={{ flex: 1, backgroundColor: "#07090f", justifyContent: "center", paddingHorizontal: 24 }}>
+      <RNText accessibilityRole="header" style={{ color: "#f3f0e9", fontSize: 26, lineHeight: 32, fontFamily: "Fraunces_600SemiBold" }}>
+        Couldn’t load this
+      </RNText>
+      <RNText style={{ color: "#f3f0e9", fontSize: 22, lineHeight: 34, marginTop: 4, fontFamily: "NotoSerifDevanagari_600SemiBold" }}>
+        यह लोड नहीं हो सका
+      </RNText>
+      <RNText style={{ color: "#c8cdca", fontSize: 15, lineHeight: 22, marginTop: 12, fontFamily: "Sora_400Regular" }}>
+        Something went quiet on our side. Your saved things are safe; trying again is usually enough.
+      </RNText>
+      <RNText style={{ color: "#c8cdca", fontSize: 15, lineHeight: 26, marginTop: 6, fontFamily: "NotoSerifDevanagari_500Medium" }}>
+        हमारी ओर कुछ रुक गया। आपकी सहेजी चीज़ें सुरक्षित हैं; फिर कोशिश करना प्रायः काफ़ी होता है।
+      </RNText>
+      <Pressable
+        accessibilityRole="button"
+        onPress={() => void retry()}
+        style={({ pressed }) => ({
+          marginTop: 24,
+          minHeight: 52,
+          borderRadius: 26,
+          borderWidth: 1,
+          borderColor: "rgba(201,162,39,0.6)",
+          alignItems: "center",
+          justifyContent: "center",
+          opacity: pressed ? 0.85 : 1,
+        })}
+      >
+        <RNText style={{ color: "#e2c45a", fontSize: 16, fontFamily: "Sora_600SemiBold" }}>Try again · फिर कोशिश करें</RNText>
+      </Pressable>
+    </View>
   );
 }
 

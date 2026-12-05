@@ -14,7 +14,7 @@ import { useFocusRefresh } from "@/hooks/useFocusRefresh";
 import { useMemberChart } from "@/hooks/useMemberChart";
 import { usePanchang } from "@/hooks/usePanchang";
 import { useNum, useTr } from "@/hooks/useYou";
-import { houseOrdinal, rashiName } from "@/data/jyotishNames";
+import { rashiName } from "@/data/jyotishNames";
 import { MOON_FROM_MOON, houseFromMoon, moonToday } from "@/data/moonTransit";
 import { verseIdFor } from "@/utils/verseRef";
 import { wallClock, weekdayDayMonth } from "@/utils/dates";
@@ -79,22 +79,20 @@ export default function HoroscopeScreen() {
   const reading = house ? MOON_FROM_MOON[house - 1] : null;
   const ownChart = () => router.push(self ? `/astrology/members/${self.id}/reading` : "/astrology/members/new");
 
+  // Where today's Moon is, and when it moves on (the reading says which house).
   const where = (): string => {
-    if (!today || !house || !panchang) return "";
+    if (!today || !panchang) return "";
     const time = wallClock(panchang.nakshatraEndsAt, lang, panchang.date);
     const sign = signName(today.sign);
     const next = signName(today.next);
-    const ord = houseOrdinal(house, lang);
     if (lang === "hi") {
-      const place = house === 1 ? "आपकी अपनी राशि में" : `${sign} में, आपकी चन्द्र राशि से ${ord} भाव में`;
-      if (today.change === "at" && time) return `चन्द्रमा ${time} तक ${place} है; फिर ${next} में जाएगा।`;
-      if (today.change === "before" && time) return `चन्द्रमा ${place} है, और ${time} से पहले ${next} में जाएगा।`;
-      return `चन्द्रमा ${place} है।`;
+      if (today.change === "at" && time) return `चन्द्रमा ${time} तक ${sign} में है, फिर ${next} में जाएगा।`;
+      if (today.change === "before" && time) return `चन्द्रमा ${sign} में है, और ${time} से पहले ${next} में जाएगा।`;
+      return `आज चन्द्रमा ${sign} में है।`;
     }
-    const place = house === 1 ? "in your own sign" : `in ${sign}, the ${ord} from your Moon sign,`;
-    if (today.change === "at" && time) return `The Moon is ${place} until ${time}, then moves into ${next}.`;
-    if (today.change === "before" && time) return `The Moon is ${place} and moves into ${next} before ${time}.`;
-    return `The Moon is ${place.replace(/,$/, "")}.`;
+    if (today.change === "at" && time) return `The Moon is in ${sign} until ${time}, then moves into ${next}.`;
+    if (today.change === "before" && time) return `The Moon is in ${sign} and moves into ${next} before ${time}.`;
+    return `The Moon is in ${sign} today.`;
   };
 
   const dateLine = [

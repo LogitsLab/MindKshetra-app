@@ -1,5 +1,9 @@
 appId: app.mindkshetra.mobile
 ---
+# Design v3 onboarding: welcome → goals → scene → know → time → reminder →
+# setup → save (the sign-in panel). Every step's Continue is docked, so no
+# scrolling is needed. The reminder step is skipped so the system permission
+# prompt never appears mid-flow.
 - tapOn:
     id: onboarding-continue
 - waitForAnimationToEnd
@@ -8,22 +12,24 @@ appId: app.mindkshetra.mobile
       id: onboarding-goals-next
     timeout: 10000
 - tapOn:
+    id: onboarding-goal-inner_peace
+    optional: true
+- tapOn:
     id: onboarding-goals-next
 - waitForAnimationToEnd
-# Inspirations has a tall hero; Continue sits below the fold.
-- swipe:
-    direction: UP
-    duration: 300
-- swipe:
-    direction: UP
-    duration: 300
-- scrollUntilVisible:
-    element:
-      id: onboarding-inspirations-next
-    direction: DOWN
-    timeout: 12000
+- extendedWaitUntil:
+    visible:
+      id: onboarding-scene-next
+    timeout: 10000
 - tapOn:
-    id: onboarding-inspirations-next
+    id: onboarding-scene-next
+- waitForAnimationToEnd
+- extendedWaitUntil:
+    visible:
+      id: onboarding-know-next
+    timeout: 10000
+- tapOn:
+    id: onboarding-know-next
 - waitForAnimationToEnd
 - extendedWaitUntil:
     visible:
@@ -32,14 +38,21 @@ appId: app.mindkshetra.mobile
 - tapOn:
     id: onboarding-time-next
 - waitForAnimationToEnd
-- swipe:
-    direction: UP
-    duration: 300
-- scrollUntilVisible:
-    element:
+- extendedWaitUntil:
+    visible:
+      id: onboarding-reminder-next-skip
+    timeout: 10000
+- tapOn:
+    id: onboarding-reminder-next-skip
+- waitForAnimationToEnd
+- extendedWaitUntil:
+    visible:
       id: onboarding-setup-next
-    direction: DOWN
-    timeout: 12000
+    timeout: 10000
 - tapOn:
     id: onboarding-setup-next
 - waitForAnimationToEnd
+- extendedWaitUntil:
+    visible:
+      id: auth-panel
+    timeout: 10000

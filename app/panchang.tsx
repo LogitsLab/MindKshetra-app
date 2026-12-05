@@ -56,10 +56,11 @@ function cityNow(tz: string | undefined): number | null {
 function SunPath({ sunrise, sunset, now, label }: { sunrise: number; sunset: number; now: number | null; label: string | null }) {
   const { colors } = useTheme();
   const [w, setW] = useState(0);
-  const h = 84;
+  const h = 96;
   const t = now == null ? null : (now - sunrise) / (sunset - sunrise);
+  // The arc peaks about a third of the way down, leaving room for "Now" above it.
   const p0 = { x: 8, y: h - 8 };
-  const p1 = { x: w / 2, y: -h * 0.55 };
+  const p1 = { x: w / 2, y: -20 };
   const p2 = { x: w - 8, y: h - 8 };
   const at = (s: number) => ({
     x: (1 - s) ** 2 * p0.x + 2 * (1 - s) * s * p1.x + s ** 2 * p2.x,

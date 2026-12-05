@@ -49,7 +49,7 @@ export function AskMadhavBadge() {
   const { width } = useWindowDimensions();
   const { colors, mode } = useTheme();
   const { lang } = useLanguage();
-  const { streaming, slokaId, badgeVerseId, ask, askAboutVerse, resetVerseToScreen } = useMadhav();
+  const { streaming, slokaId, badgeVerseId, ask, askAboutVerse, attachVerse, resetVerseToScreen } = useMadhav();
   // Today (a tab) marks its verse only while focused; a verse screen grounds
   // the chat itself. The focused tab's verse wins.
   const holdVerse = badgeVerseId ?? slokaId;
@@ -290,7 +290,8 @@ export function AskMadhavBadge() {
           onLongPress={() => {
             void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Heavy);
             setOpen(false);
-            if (holdVerse) askAboutVerse(holdVerse);
+            // Design v3 (MadhavStates 5): holding brings the verse in; nothing is sent.
+            if (holdVerse) attachVerse(holdVerse);
             router.push("/madhav?mode=new");
           }}
           style={({ pressed }) => [

@@ -498,6 +498,7 @@ export function Avatar({
   onMedia,
   size = 44,
   label,
+  testID,
 }: {
   initial: string;
   onPress?: () => void;
@@ -505,10 +506,12 @@ export function Avatar({
   onMedia?: boolean;
   size?: number;
   label?: string;
+  testID?: string;
 }) {
   const { colors } = useTheme();
   return (
     <Pressable
+      testID={testID}
       accessibilityRole="button"
       accessibilityLabel={label ?? "You"}
       onPress={onPress}

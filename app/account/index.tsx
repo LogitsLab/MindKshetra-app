@@ -10,7 +10,6 @@ import { userApi } from "@/api/endpoints";
 import { clearAudioCache } from "@/audio/cache";
 import { useAuth } from "@/context/AuthContext";
 import { useOnboarding } from "@/context/OnboardingContext";
-import { useTheme } from "@/context/ThemeContext";
 import { useNum, useTr, useYou } from "@/hooks/useYou";
 import { clearUserLocalState, getGuestPracticeDays, getJournalDrafts } from "@/storage/local";
 import { exportMyData } from "@/utils/exportData";
@@ -25,7 +24,6 @@ export default function AccountScreen() {
   const router = useRouter();
   const tr = useTr();
   const num = useNum();
-  const { colors } = useTheme();
   const { user, isSignedIn, isAnonymous, signOut } = useAuth();
   const { resetComplete } = useOnboarding();
   const { fullName, initial } = useYou();

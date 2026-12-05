@@ -16,7 +16,6 @@ import { MilestoneLine, takeNewMilestone } from "@/components/PracticeMarks";
 import { fieldInputProps } from "@/components/KeyboardForm";
 import { sadhanaApi } from "@/api/endpoints";
 import { useAuth } from "@/context/AuthContext";
-import { useLanguage } from "@/context/LanguageContext";
 import { useTheme } from "@/context/ThemeContext";
 import { useNum, useTr } from "@/hooks/useYou";
 import { CUSTOM_MANTRA_ID, looksDevanagari, mantras, type Mantra } from "@/data/mantras";
@@ -65,7 +64,6 @@ export default function JapaScreen() {
   useKeepAwake();
   const router = useRouter();
   const { colors } = useTheme();
-  const { t, lang } = useLanguage();
   const { session } = useAuth();
 
   // One continuous surface: land on the mala; the setup opens inline.
@@ -167,11 +165,6 @@ export default function JapaScreen() {
   const litCount = malaFlash || roundComplete ? target : beadInRound;
   const todayBeads = statsBaseRef.current + total;
   const goalMet = todayBeads >= DAILY_GOAL;
-  const meaning = lang === "hi" ? mantra.meaning_hi : mantra.meaning_en;
-  const hiEyebrow =
-    lang === "hi"
-      ? { letterSpacing: 0, textTransform: "none" as const }
-      : null;
   const customEmpty = mantraId === CUSTOM_MANTRA_ID && !customNaam.trim();
 
   const playTapMotion = (nextTotal: number) => {
