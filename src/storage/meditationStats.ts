@@ -4,7 +4,7 @@ import { recordPracticeDay } from "@/storage/local";
 export const MEDITATION_STATS_KEY = "mindkshetra-meditation-stats";
 export const SILENT_SETUP_KEY = "mindkshetra-silent-setup";
 export const SLEEP_EVENINGS_KEY = "mindkshetra-sleep-7";
-export const SILENT_PRESETS = [5, 10, 15, 20, 30, 45] as const;
+export const SILENT_PRESETS = [5, 10, 15, 20, 30, 45, 60] as const;
 
 export type MeditationStats = {
   lifetimeMinutes: number;

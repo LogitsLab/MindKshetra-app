@@ -366,8 +366,12 @@ export const votdApi = {
       id: number;
       ref: string;
       date: string;
+      /** The IST day the verse was chosen for (newer servers). */
+      day?: string;
       offset?: number;
       nakshatra?: string;
+      /** That day's short video; 404 until the 08:00 IST render (newer servers). */
+      reelUrl?: string;
       sloka?: import("@/types").Sloka;
     }>(`/api/votd/today${q ? `?${q}` : ""}`);
   },
@@ -602,16 +606,24 @@ export const panchangApi = {
         isPurnima?: boolean;
         isAmavasya?: boolean;
       }>;
-      /** The server names each one in `label` ("Shukla Ekadashi", "Gita Jayanti"). */
+      /**
+       * The server names each one in `label` ("Mokshada Ekadashi", "Gita
+       * Jayanti") and, on newer servers, `labelHi`. Older servers say
+       * "Shukla Ekadashi" and send no Hindi.
+       */
       observances: Array<{
         date: string;
         kind?: "ekadashi" | "purnima" | "amavasya" | "sankranti" | "festival" | string;
         label?: string;
+        labelHi?: string;
+        ekadashiId?: string;
         /** Older payloads. */
         name?: string;
         festivalId?: string;
         verseRef?: string;
       }>;
+      /** Purnimanta months this calendar month touches (newer servers). */
+      lunarMonths?: Array<{ from: string; nameEn: string; nameHi: string; adhika: boolean }>;
     }>(
       `/api/panchang/calendar?month=${encodeURIComponent(month)}${at ? `&${coordQuery(at)}` : ""}`
     ),
@@ -785,6 +797,11 @@ async function predictionsAuthHeaders(): Promise<Record<string, string>> {
 
 export const astrologyApi = {
   members: () => apiFetch<{ members: AstrologyMember[] }>("/api/astrology/members"),
+  /** The sky's next sign change for every planet but the Moon (newer servers). */
+  ingresses: () =>
+    apiFetch<{ asOf: string; ingresses: import("@/types").PlanetIngress[] }>(
+      "/api/astrology/ingresses"
+    ),
   createMember: (body: Record<string, unknown>) =>
     apiFetch<{ member: AstrologyMember }>("/api/astrology/members", {
       method: "POST",

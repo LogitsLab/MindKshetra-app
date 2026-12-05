@@ -161,4 +161,36 @@ export type PanchangDay = {
   moonLongitude?: number;
   /** Present when the API matched a curated lunar-rule festival. */
   festivals?: PanchangFestival[];
+  // Newer servers. Each is optional so an older server still renders.
+  /** Null when the Moon does not rise (or set) on this date. */
+  moonrise?: string | null;
+  moonset?: string | null;
+  yogaEndsAt?: string | null;
+  karanaEndsAt?: string | null;
+  /** Lunar month at sunrise: purnimanta name, the amanta one, adhika. */
+  masa?: PanchangMasa;
+  samvat?: { vikram: number; shaka: number };
+  /** The named Ekadashi kept today (also on a day it never meets sunrise). */
+  ekadashi?: { id: string; nameEn: string; nameHi: string } | null;
+};
+
+export type PanchangMasa = {
+  amanta: number;
+  purnimanta: number;
+  adhika: boolean;
+  nameEn: string;
+  nameHi: string;
+  amantaNameEn: string;
+  amantaNameHi: string;
+};
+
+/** The next sign change of a planet (GET /api/astrology/ingresses). */
+export type PlanetIngress = {
+  planet: string;
+  sign: string;
+  nextSign: string;
+  /** ISO instant of the change. */
+  at: string;
+  /** The change is backward, into the sign behind (always for the nodes). */
+  retrograde: boolean;
 };

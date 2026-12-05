@@ -29,7 +29,7 @@ export function sleepAudioUrl(src: string): string {
   return `${WEBSITE_URL}${src}`;
 }
 
-const SILENT_MINUTES = [5, 10, 15, 20, 30, 45];
+const SILENT_MINUTES = [5, 10, 15, 20, 30, 45, 60];
 
 export function adHocMeditationSession(sessionId: string): MeditationSession | null {
   const silent = /^silent-(\d+)$/.exec(sessionId);

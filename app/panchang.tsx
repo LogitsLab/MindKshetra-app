@@ -21,6 +21,7 @@ import { loreForPanchang, pickBlurb } from "@/data/panchangLore";
 import {
   clockOfMinutes,
   dayWindows,
+  ekadashiName,
   karanaLabel,
   nextKarana,
   nextYogaLabel,
@@ -199,6 +200,19 @@ export default function PanchangScreen() {
     p.moonLongitude != null ? Math.floor((((p.moonLongitude % 360) + 360) % 360) / 30) : (moonToday(p.nakshatra, p.pada)?.sign ?? null);
   const sunSign = p.sunLongitude != null ? Math.floor((((p.sunLongitude % 360) + 360) % 360) / 30) : null;
   const ritu = rituLabel(p.sunLongitude, lang);
+  // "Margashirsha · Hemanta ritu · Vikram Samvat 2083"; month and samvat come
+  // from newer servers only.
+  const monthLine = [
+    p.masa ? (lang === "hi" ? p.masa.nameHi : p.masa.nameEn) : null,
+    ritu,
+    p.samvat ? tr(`Vikram Samvat ${p.samvat.vikram}`, `विक्रम संवत ${num(p.samvat.vikram)}`) : null,
+  ]
+    .filter(Boolean)
+    .join(" · ");
+  const ekadashi = ekadashiName(p, lang);
+  // Kept today though the sunrise tithi is Dashami: it begins and ends before
+  // tomorrow's sunrise.
+  const ekadashiWhole = Boolean(p.ekadashi && !p.isEkadashi);
   const nak = nakshatraIndex(p.nakshatra);
   const nextNak = nak != null ? nakshatraByIndex(nak + 1, lang) : null;
   const karanaNext = nextKarana(p.tithiIndex, p.karana, lang);
@@ -206,6 +220,10 @@ export default function PanchangScreen() {
 
   const rise = wallMinutes(p.sunrise);
   const set = wallMinutes(p.sunset);
+  // Present only on newer servers; null means no moonrise (or moonset) today.
+  const hasMoonTimes = p.moonrise !== undefined || p.moonset !== undefined;
+  const moonrise = wallMinutes(p.moonrise);
+  const moonset = wallMinutes(p.moonset);
   const now = cityNow(p.ianaTz);
   const isToday = (() => {
     try {
@@ -260,9 +278,9 @@ export default function PanchangScreen() {
       <Text variant="display" accessibilityRole="header" style={{ marginTop: 4 }}>
         {tithiLabel(p.tithiIndex, lang)}
       </Text>
-      {ritu ? (
+      {monthLine ? (
         <Text variant="muted" style={{ marginTop: 4 }}>
-          {ritu}
+          {monthLine}
         </Text>
       ) : null}
 
@@ -289,18 +307,49 @@ export default function PanchangScreen() {
           </View>
         </View>
       ) : null}
+      {hasMoonTimes ? (
+        <View style={styles.sunRow} testID="panchang-moon-times">
+          <Text variant="muted">
+            {moonrise != null
+              ? tr(`Moonrise ${clockOfMinutes(moonrise)}`, `चन्द्रोदय ${num(clockOfMinutes(moonrise))}`)
+              : tr("No moonrise today", "आज चन्द्रोदय नहीं")}
+          </Text>
+          <Text variant="muted">
+            {moonset != null
+              ? tr(`Moonset ${clockOfMinutes(moonset)}`, `चन्द्रास्त ${num(clockOfMinutes(moonset))}`)
+              : tr("No moonset today", "आज चन्द्रास्त नहीं")}
+          </Text>
+        </View>
+      ) : null}
 
-      {festival ? (
+      {festival || ekadashi ? (
         <Card lamp style={{ marginTop: 18 }}>
           <Text variant="label" color={colors.brassSoft}>
-            {tr("Today", "आज")}
+            {isToday ? tr("Today", "आज") : weekdayDayMonth(p.date, lang)}
           </Text>
           <Text variant="title" style={{ marginTop: 6 }}>
-            {lang === "hi" ? festival.labelHi : festival.labelEn}
+            {festival ? (lang === "hi" ? festival.labelHi : festival.labelEn) : ekadashi}
           </Text>
+          {festival && ekadashi ? (
+            <Text variant="muted" style={{ marginTop: 2 }}>
+              {ekadashi}
+            </Text>
+          ) : null}
           {festivalStory ? (
             <Text variant="soft" style={{ marginTop: 6 }}>
               {festivalStory}
+            </Text>
+          ) : ekadashi ? (
+            <Text variant="soft" style={{ marginTop: 6 }}>
+              {tr("A traditional day of fasting and remembrance.", "उपवास और स्मरण का पारंपरिक दिन।")}
+            </Text>
+          ) : null}
+          {ekadashiWhole ? (
+            <Text variant="muted" style={{ marginTop: 6 }}>
+              {tr(
+                "Ekadashi begins after sunrise and ends before tomorrow’s, so it is kept today.",
+                "एकादशी सूर्योदय के बाद आरम्भ होकर कल के सूर्योदय से पहले समाप्त होती है, इसलिए आज रखी जाती है।"
+              )}
             </Text>
           ) : null}
         </Card>
@@ -314,11 +363,16 @@ export default function PanchangScreen() {
           [tr("Nakshatra", "नक्षत्र"), nextNak ? tr(`then ${nextNak}`, `फिर ${nextNak}`) : null].filter(Boolean).join(" · "),
           until(p.nakshatraEndsAt)
         )}
-        {limb(yogaLabel(p.yoga, lang), [tr("Yoga", "योग"), yogaNext ? tr(`then ${yogaNext}`, `फिर ${yogaNext}`) : null].filter(Boolean).join(" · "))}
+        {limb(
+          yogaLabel(p.yoga, lang),
+          [tr("Yoga", "योग"), yogaNext ? tr(`then ${yogaNext}`, `फिर ${yogaNext}`) : null].filter(Boolean).join(" · "),
+          p.yogaEndsAt ? until(p.yogaEndsAt) : undefined
+        )}
         {limb(
           karanaLabel(p.karana, lang),
           [tr("Karana", "करण"), karanaNext ? tr(`then ${karanaNext.label}`, `फिर ${karanaNext.label}`) : null].filter(Boolean).join(" · "),
-          karanaNext?.endsWithTithi ? until(p.tithiEndsAt) : undefined
+          // Newer servers send the karana's own end; else only when it ends with the tithi.
+          p.karanaEndsAt ? until(p.karanaEndsAt) : karanaNext?.endsWithTithi ? until(p.tithiEndsAt) : undefined
         )}
         {limb(vaarLabel(weekday, lang), tr("Vaar", "वार"))}
       </Group>
@@ -377,6 +431,12 @@ export default function PanchangScreen() {
               "नई दिल्ली के स्थानीय सूर्योदय पर गणना, लाहिड़ी अयनांश। अपने सूर्योदय और समय के लिए अपना शहर चुनें।"
             )
           : tr(`Computed at local sunrise for ${city.name}, Lahiri ayanamsa.`, `${cityName} के स्थानीय सूर्योदय पर गणना, लाहिड़ी अयनांश।`)}
+        {p.masa
+          ? tr(
+              " Month names are purnimanta (North Indian); amanta calendars give the dark half the name of the month before.",
+              " माह के नाम पूर्णिमांत (उत्तर भारतीय) पद्धति से हैं; अमांत पंचांग कृष्ण पक्ष को पिछले माह का नाम देते हैं।"
+            )
+          : ""}
       </Note>
     </Page>
   );

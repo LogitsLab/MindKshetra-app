@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from "react";
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, View } from "react-native";
+import { ActivityIndicator, Linking, Platform, Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { useRouter } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Screen } from "@/components/Screen";
@@ -15,6 +15,7 @@ import {
   type PanchangCity,
 } from "@/hooks/usePanchangCity";
 import { spacing } from "@/theme/tokens";
+import { locateCity } from "@/utils/currentCity";
 
 const SHORT_LIST: PanchangCity[] = [
   DEFAULT_PANCHANG_CITY,
@@ -41,6 +42,8 @@ export default function PanchangCityScreen() {
   const [results, setResults] = useState<PanchangCity[]>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [locating, setLocating] = useState(false);
+  const [locateNote, setLocateNote] = useState<{ text: string; settings: boolean } | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
@@ -77,6 +80,34 @@ export default function PanchangCityScreen() {
   const pick = (c: PanchangCity) => {
     void choose(c.name === DEFAULT_PANCHANG_CITY.name && c.lat === DEFAULT_PANCHANG_CITY.lat ? null : c).then(() =>
       router.canGoBack() ? router.back() : router.replace("/panchang")
+    );
+  };
+
+  const locateHere = async () => {
+    if (locating) return;
+    setLocating(true);
+    setLocateNote(null);
+    const r = await locateCity(SHORT_LIST).catch(() => ({ ok: false as const, reason: "unavailable" as const }));
+    setLocating(false);
+    if (r.ok) {
+      void choose(r.city).then(() => (router.canGoBack() ? router.back() : router.replace("/panchang")));
+      return;
+    }
+    setLocateNote(
+      r.reason === "blocked"
+        ? {
+            text: tr(
+              "Location is off for MindKshetra. Allow it in Settings, or choose a city below.",
+              "MindKshetra के लिए स्थान बंद है। सेटिंग्स में अनुमति दें, या नीचे से शहर चुनें।"
+            ),
+            settings: Platform.OS !== "web",
+          }
+        : r.reason === "denied"
+          ? { text: tr("No problem. Choose a city below.", "कोई बात नहीं। नीचे से शहर चुनें।"), settings: false }
+          : {
+              text: tr("Couldn’t find where you are. Choose a city below.", "आपका स्थान नहीं मिल सका। नीचे से शहर चुनें।"),
+              settings: false,
+            }
     );
   };
 
@@ -129,6 +160,39 @@ export default function PanchangCityScreen() {
             "सूर्योदय, हर तिथि का अंत और राहु काल इस पर निर्भर करते हैं कि आप कहाँ हैं। अपना शहर चुनें; तब तक नई दिल्ली का उपयोग होता है।"
           )}
         </Text>
+        <Group style={{ marginTop: 16 }}>
+          <Pressable
+            testID="city-use-location"
+            accessibilityRole="button"
+            accessibilityState={{ busy: locating }}
+            onPress={() => void locateHere()}
+            style={({ pressed }) => [styles.row, pressed && { backgroundColor: colors.surfaceHover }]}
+          >
+            <View style={[styles.tile, { backgroundColor: colors.brassTint }]}>
+              {locating ? <ActivityIndicator color={colors.brassSoft} /> : <Icon name="compass" size={20} color={colors.brassSoft} />}
+            </View>
+            <View style={{ flex: 1, gap: 2 }}>
+              <Text variant="body">
+                {locating ? tr("Finding where you are…", "आपका स्थान खोज रहे हैं…") : tr("Use my current location", "मेरा वर्तमान स्थान लें")}
+              </Text>
+              <Text variant="muted">
+                {tr("Rounded to about 11 km; only the city is kept", "लगभग 11 किमी तक गोल; केवल शहर रखा जाता है")}
+              </Text>
+            </View>
+          </Pressable>
+        </Group>
+        {locateNote ? (
+          <View style={styles.note}>
+            <Text variant="muted" style={{ flex: 1 }}>
+              {locateNote.text}
+            </Text>
+            {locateNote.settings ? (
+              <Pressable accessibilityRole="link" onPress={() => void Linking.openSettings()} hitSlop={8}>
+                <Text variant="link">{tr("Settings", "सेटिंग्स")}</Text>
+              </Pressable>
+            ) : null}
+          </View>
+        ) : null}
         <View style={{ marginTop: 16 }}>
           <Field
             icon="search"
@@ -180,4 +244,5 @@ const styles = StyleSheet.create({
   back: { width: 44, height: 44, borderRadius: 22, alignItems: "center", justifyContent: "center" },
   row: { minHeight: 56, flexDirection: "row", alignItems: "center", gap: 14, paddingHorizontal: 16, paddingVertical: 12 },
   tile: { width: 40, height: 40, borderRadius: 20, alignItems: "center", justifyContent: "center" },
+  note: { flexDirection: "row", alignItems: "center", gap: 12, marginTop: 10 },
 });

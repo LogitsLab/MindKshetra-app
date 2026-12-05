@@ -344,6 +344,10 @@ export type StoredVotd = {
   date: string;
   /** Present when the day's verse was moon-driven. */
   nakshatra?: string;
+  /** The IST day the verse was chosen for. */
+  day?: string;
+  /** Where that day's short video is published (it may not exist yet). */
+  reelUrl?: string;
 };
 
 /** Day-scoped cache of the server verse of the day (offline fallback). */

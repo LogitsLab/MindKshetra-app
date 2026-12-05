@@ -26,7 +26,7 @@ import { useJourneyRuns } from "@/hooks/useJourneyRun";
 import { PRACTICE_PATHS } from "@/data/paths";
 import { journeyArt } from "@/data/journeyArt";
 import { nakshatraName } from "@/data/jyotishNames";
-import { tithiLabel } from "@/data/panchangNames";
+import { ekadashiName, tithiLabel } from "@/data/panchangNames";
 import { verseIdFor } from "@/utils/verseRef";
 import { getGuestProgress, getGuestStreakCurrent, getPracticeDays, getSadhanaLog, istDayStamp } from "@/storage/local";
 import { images, moodAccent } from "@/theme/assets";
@@ -147,6 +147,7 @@ export default function TodayScreen() {
         ? tr("Good afternoon", "नमस्ते")
         : tr("Good evening", "शुभ संध्या");
   const festivalName = festival ? (hi ? festival.labelHi : festival.labelEn) : null;
+  const ekadashi = panchang ? ekadashiName(panchang, lang) : null;
   const dateLine = [
     num(
       now.toLocaleDateString(hi ? "hi-IN" : "en-GB", {
@@ -155,7 +156,7 @@ export default function TodayScreen() {
         month: "long",
       })
     ),
-    festivalName,
+    festivalName ?? ekadashi,
   ]
     .filter(Boolean)
     .join(" · ");
@@ -453,7 +454,7 @@ export default function TodayScreen() {
           {festival ? (
             <Card style={{ marginTop: 16 }}>
               <Text variant="head">
-                {[festivalName, panchang?.isEkadashi ? tithiLabel(panchang.tithiIndex, lang) : null].filter(Boolean).join(" · ")}
+                {[festivalName, ekadashi].filter(Boolean).join(" · ")}
               </Text>
               {(hi ? festival.storyHi : festival.storyEn) ? (
                 <Text variant="soft" style={{ marginTop: 6 }}>
