@@ -52,6 +52,8 @@ export function ShareVerseSheet({
 
   // The video exists from the morning render on; ask once the sheet opens.
   useEffect(() => {
+    // Another day's answer never stands in for this one.
+    setReelReady(false);
     if (!visible || !reelUrl) return;
     let alive = true;
     void reelExists(reelUrl).then((ok) => {

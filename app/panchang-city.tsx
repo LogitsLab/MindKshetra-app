@@ -176,7 +176,7 @@ export default function PanchangCityScreen() {
                 {locating ? tr("Finding where you are…", "आपका स्थान खोज रहे हैं…") : tr("Use my current location", "मेरा वर्तमान स्थान लें")}
               </Text>
               <Text variant="muted">
-                {tr("Rounded to about 11 km; only the city is kept", "लगभग 11 किमी तक गोल; केवल शहर रखा जाता है")}
+                {tr("Rounded to about 11 km; only the city is kept", "लगभग ११ किमी तक गोल; केवल शहर रखा जाता है")}
               </Text>
             </View>
           </Pressable>
