@@ -4,6 +4,7 @@ import {
   karanaLabel,
   nextKarana,
   nextYogaLabel,
+  ekadashiName,
   observanceLabel,
   rituLabel,
   tithiLabel,
@@ -68,5 +69,25 @@ describe("panchang names and the day's windows", () => {
     expect(observanceLabel({ kind: "sankranti", label: "Dhanu Sankranti" }, null, "hi")).toBe("धनु संक्रांति");
     expect(observanceLabel({ kind: "purnima", label: "Purnima" }, null, "hi")).toBe("पूर्णिमा");
     expect(observanceLabel({ name: "Older payload" }, null, "en")).toBe("Older payload");
+  });
+
+  it("prefers the server's names when it sends both languages", () => {
+    const o = { kind: "ekadashi", label: "Mokshada Ekadashi", labelHi: "मोक्षदा एकादशी" };
+    expect(observanceLabel(o, 10, "en")).toBe("Mokshada Ekadashi");
+    expect(observanceLabel(o, 10, "hi")).toBe("मोक्षदा एकादशी");
+    const amavasya = { kind: "amavasya", label: "Kartika Amavasya", labelHi: "कार्तिक अमावस्या" };
+    expect(observanceLabel(amavasya, 29, "hi")).toBe("कार्तिक अमावस्या");
+  });
+
+  it("names the Ekadashi kept today, falling back on older servers", () => {
+    const named = { nameEn: "Utpanna Ekadashi", nameHi: "उत्पन्ना एकादशी" };
+    expect(ekadashiName({ ekadashi: named, isEkadashi: true, tithiIndex: 25 }, "hi")).toBe("उत्पन्ना एकादशी");
+    // Kept on a day it never meets sunrise: the sunrise tithi is Dashami.
+    expect(ekadashiName({ ekadashi: named, isEkadashi: false, tithiIndex: 24 }, "en")).toBe("Utpanna Ekadashi");
+    // The second sunrise of a repeated Ekadashi: kept yesterday.
+    expect(ekadashiName({ ekadashi: null, isEkadashi: true, tithiIndex: 10 }, "en")).toBeNull();
+    // An older server: no field at all.
+    expect(ekadashiName({ isEkadashi: true, tithiIndex: 10 }, "en")).toBe("Shukla Ekadashi");
+    expect(ekadashiName({ isEkadashi: false, tithiIndex: 3 }, "en")).toBeNull();
   });
 });

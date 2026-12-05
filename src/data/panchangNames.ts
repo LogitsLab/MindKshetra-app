@@ -115,6 +115,14 @@ const hi = (lang: string) => lang === "hi";
 const plain = (s: string) => s.toLowerCase().replace(/[^a-z]/g, "");
 
 /** 0–29 → "Krishna Saptami" / "कृष्ण सप्तमी"; Purnima and Amavasya stand alone. */
+/** The tithi without its paksha: "Trayodashi" / "त्रयोदशी", "Purnima". */
+export function tithiShortLabel(index: number, lang: string): string {
+  const i = ((index % 30) + 30) % 30;
+  if (i === 14 || i === 29) return tithiLabel(i, lang);
+  const name = TITHI[i % 15];
+  return hi(lang) ? name[1] : name[0];
+}
+
 export function tithiLabel(index: number, lang: string): string {
   const i = ((index % 30) + 30) % 30;
   if (i === 14) return hi(lang) ? "पूर्णिमा" : "Purnima";
@@ -189,13 +197,30 @@ export function rituLabel(sunLongitude: number | null | undefined, lang: string)
   return hi(lang) ? `${r[1]} ऋतु` : `${r[0]} ritu`;
 }
 
+/**
+ * The Ekadashi kept today by name ("Utpanna Ekadashi"), from newer servers.
+ * An older server sends no name, so a sunrise Ekadashi keeps its tithi name.
+ * Null on any other day, and on the second day of an Ekadashi that held at
+ * two sunrises (it is kept on the first).
+ */
+export function ekadashiName(
+  p: { ekadashi?: { nameEn: string; nameHi: string } | null; isEkadashi?: boolean; tithiIndex: number },
+  lang: string
+): string | null {
+  if (p.ekadashi) return hi(lang) ? p.ekadashi.nameHi : p.ekadashi.nameEn;
+  if (p.ekadashi === undefined && p.isEkadashi) return tithiLabel(p.tithiIndex, lang);
+  return null;
+}
+
 /** A calendar observance in the reader's language. */
 export function observanceLabel(
-  o: { kind?: string; label?: string; name?: string; festivalId?: string },
+  o: { kind?: string; label?: string; labelHi?: string; name?: string; festivalId?: string },
   tithiIndex: number | null,
   lang: string
 ): string {
   const label = o.label ?? o.name ?? "";
+  // Newer servers name every observance in both languages ("Mokshada Ekadashi").
+  if (o.labelHi && label) return hi(lang) ? o.labelHi : label;
   if (o.kind === "festival") return hi(lang) ? (o.festivalId && FESTIVAL_HI[o.festivalId]) || label : label;
   if (o.kind === "ekadashi") return tithiIndex != null ? tithiLabel(tithiIndex, lang) : label;
   if (o.kind === "purnima") return tithiLabel(14, lang);

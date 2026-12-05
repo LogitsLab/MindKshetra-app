@@ -36,6 +36,15 @@ the original list assumed the app was correct and only needed configuration.
 - [ ] Privacy policy URL live: `https://mind.logitslab.com/privacy`; link from Account screen
 - [ ] **Privacy nutrition label** declaring Supabase auth data collection. Required by
       App Store Connect and absent from the original list. — **[new]**
+- [ ] **Location (Panchang city).** `expo-location` asks once, in the foreground,
+      for a coarse position, rounded to 0.1° before it leaves the device (see
+      `docs/PRIVACY.md`). If the label lists it: Coarse Location, App
+      Functionality, not linked to identity, not tracking. Play Data safety:
+      Approximate location, the same. `ACCESS_FINE_LOCATION` and the location
+      foreground service are removed from the manifest. Needs a new native
+      build. — **[new]**
+- [ ] **Today’s Sky widget** (iOS Lock Screen and Home Screen) ships in the
+      existing widget extension; it needs a new native build. — **[new]**
 - [ ] App icons / splash (void `#07090f`, brass mark)
 - [ ] EAS production build + TestFlight / internal testing track
 

@@ -8,6 +8,7 @@ import { Icon } from "@/components/Icon";
 import { Sheet } from "@/components/Sheet";
 import { Card, ErrorState, Group, Note, Row, SectionHeading, Skeleton } from "@/components/ui";
 import { PLANET_ABBR, planetLabel, type DeskPlanet } from "@/components/astrology/chartModel";
+import { SignChanges, ingressDate, useSignChanges } from "@/components/astrology/SignChanges";
 import { astrologyApi } from "@/api/endpoints";
 import { useAuth } from "@/context/AuthContext";
 import { useLanguage } from "@/context/LanguageContext";
@@ -76,6 +77,7 @@ export default function TransitsScreen() {
   const [failed, setFailed] = useState(false);
   const [picked, setPicked] = useState<string | null>(typeof params.member === "string" ? params.member : null);
   const [picker, setPicker] = useState(false);
+  const signChanges = useSignChanges();
 
   const load = async (alive: () => boolean = () => true) => {
     if (!isMember) return setPeople([]);
@@ -119,6 +121,7 @@ export default function TransitsScreen() {
         <Group style={{ marginTop: 14 }}>
           <Row icon="sun" title={tr("Daily horoscope", "दैनिक राशिफल")} subtitle={tr("By Moon sign, for everyone", "चन्द्र राशि से, सबके लिए")} onPress={() => router.push("/astrology/horoscope")} />
         </Group>
+        <SignChanges list={signChanges} />
       </>
     );
   }
@@ -154,6 +157,7 @@ export default function TransitsScreen() {
           </Text>
           <Button testID="transits-add-chart" style={{ marginTop: 16 }} icon="plus" label={tr("Add a birth chart", "जन्म कुंडली जोड़ें")} onPress={() => router.push("/astrology/members/new")} />
         </Card>
+        <SignChanges list={signChanges} />
       </>
     );
   }
@@ -249,7 +253,8 @@ export default function TransitsScreen() {
           </Text>
           <Button variant="secondary" style={{ marginTop: 14 }} label={tr("Try again", "फिर कोशिश करें")} onPress={reload} />
         </Card>
-      ) : (
+      ) : null}
+      {!transits ? <SignChanges list={signChanges} /> : (
         <>
           <SectionHeading title={tr("Closest now", "अभी सबसे निकट")} />
           {closest ? (
@@ -306,19 +311,28 @@ export default function TransitsScreen() {
 
           <SectionHeading title={tr("All planets now", "अभी सभी ग्रह")} />
           <Group>
-            {transits.planets.map((p) => (
-              <View key={p.id} style={styles.line}>
-                {abbr(p.id)}
-                <View style={{ flex: 1, minWidth: 0 }}>
-                  <Text variant="body">
-                    {pName(p.id)} · {pos(p)}
-                  </Text>
-                  {p.retrograde && CLASSICAL.has(p.id) ? <Text variant="muted">{tr("Retrograde", "वक्री")}</Text> : null}
+            {transits.planets.map((p) => {
+              // "Until 3 June 2027": from the sky's next sign change, when it
+              // leaves the sign shown here (the snapshot is from today).
+              const next = signChanges?.find((g) => g.planet === p.id && g.sign === p.sign);
+              const stays = next ? tr(`until ${ingressDate(next.at, "en")}`, `${ingressDate(next.at, "hi")} तक`) : null;
+              const sub = [p.retrograde && CLASSICAL.has(p.id) ? tr("Retrograde", "वक्री") : null, stays].filter(Boolean).join(" · ");
+              return (
+                <View key={p.id} style={styles.line}>
+                  {abbr(p.id)}
+                  <View style={{ flex: 1, minWidth: 0 }}>
+                    <Text variant="body">
+                      {pName(p.id)} · {pos(p)}
+                    </Text>
+                    {sub ? <Text variant="muted">{sub}</Text> : null}
+                  </View>
+                  {houseText(p.house) ? <Text variant="muted">{houseText(p.house)}</Text> : null}
                 </View>
-                {houseText(p.house) ? <Text variant="muted">{houseText(p.house)}</Text> : null}
-              </View>
-            ))}
+              );
+            })}
           </Group>
+
+          <SignChanges list={signChanges} limit={4} />
 
           <Note style={{ marginTop: 14 }}>
             {ascSign

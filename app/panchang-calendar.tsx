@@ -83,7 +83,27 @@ export default function PanchangMonthScreen() {
   const pickedDay = days.find((d) => d.date === pick) ?? null;
   const isCurrent = month === today.slice(0, 7);
   const tithiOf = new Map(days.map((d) => [d.date, d.tithiIndex ?? null]));
-  const marks = (d: Day) => (d.isEkadashi ? colors.brass : d.isPurnima ? colors.text : d.isAmavasya ? colors.tealGlow : null);
+  // Newer servers list the day each Ekadashi, Purnima and Amavasya is kept: a
+  // tithi at two sunrises is kept on the first, one at none on the day it
+  // runs. Older ones only say which sunrises fall in each tithi.
+  const keptOn = (kind: string) =>
+    cal?.lunarMonths ? new Set(cal.observances.filter((o) => o.kind === kind).map((o) => o.date)) : null;
+  const ekadashiDays = keptOn("ekadashi");
+  const purnimaDays = keptOn("purnima");
+  const amavasyaDays = keptOn("amavasya");
+  const marks = (d: Day) =>
+    (ekadashiDays ? ekadashiDays.has(d.date) : d.isEkadashi)
+      ? colors.brass
+      : (purnimaDays ? purnimaDays.has(d.date) : d.isPurnima)
+        ? colors.text
+        : (amavasyaDays ? amavasyaDays.has(d.date) : d.isAmavasya)
+          ? colors.tealGlow
+          : null;
+  // "Margashirsha → Pausha": the lunar months this month touches.
+  const lunarLine =
+    cal?.month === month && cal.lunarMonths?.length
+      ? cal.lunarMonths.map((l) => (lang === "hi" ? l.nameHi : l.nameEn)).join(" → ")
+      : null;
 
   const byDate = new Map<string, string[]>();
   for (const o of cal?.month === month ? cal.observances : []) {
@@ -106,6 +126,11 @@ export default function PanchangMonthScreen() {
         </Text>
         <IconButton icon="chevronRight" label={tr("Next month", "अगला महीना")} testID="month-next" onPress={() => go(1)} />
       </View>
+      {lunarLine ? (
+        <Text variant="muted" style={{ textAlign: "center", marginTop: 2 }} testID="month-lunar">
+          {lunarLine}
+        </Text>
+      ) : null}
 
       <View style={styles.week} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
         {(lang === "hi" ? WEEK_HI : WEEK_EN).map((w) => (

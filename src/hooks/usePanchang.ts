@@ -7,6 +7,7 @@ import {
 } from "@/storage/local";
 import type { PanchangDay } from "@/types";
 import { isDefaultCity, usePanchangCity } from "@/hooks/usePanchangCity";
+import { useLanguage } from "@/context/LanguageContext";
 
 /**
  * Day-scoped daily panchang for the person's Panchang city (New Delhi, the
@@ -26,6 +27,7 @@ export function usePanchang(): {
   const [stale, setStale] = useState(false);
   const [reloadKey, setReloadKey] = useState(0);
   const { city } = usePanchangCity();
+  const { lang } = useLanguage();
   const cityKey = `${city.lat.toFixed(3)},${city.lng.toFixed(3)}`;
 
   const reload = useCallback(() => {
@@ -76,6 +78,16 @@ export function usePanchang(): {
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [reloadKey, cityKey]);
+
+  // Keep the Today's Sky widget in step with the day, city and language
+  // (throttled inside; a no-op without the iOS widget extension).
+  useEffect(() => {
+    if (!panchang || stale) return;
+    void import("@/widgets/syncTodaysSky").then((m) =>
+      m.syncTodaysSkyWidget({ today: panchang, lang: lang === "hi" ? "hi" : "en", at: isDefaultCity(city) ? null : city })
+    );
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [panchang, stale, lang, cityKey]);
 
   return { panchang, loading, error, stale, reload };
 }

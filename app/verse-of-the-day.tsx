@@ -264,6 +264,7 @@ export default function VerseOfTheDayScreen() {
         visible={shareOpen}
         onClose={() => setShareOpen(false)}
         nakshatra={nakshatra}
+        reelUrl={current.reelUrl}
       />
     </>
   );
