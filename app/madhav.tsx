@@ -542,6 +542,8 @@ export default function MadhavScreen() {
 
         if (backgroundAbort.current || userStopped.current) {
           // Keep whatever streamed before backgrounding or Stop; no error.
+          // A reply stopped before its first word leaves nothing behind.
+          if (!full.trim()) setMessages((prev) => prev.filter((m) => m.id !== assistantId));
         } else if (!full.trim() && failure) {
           settleFailure(failure);
         } else if (!full.trim()) {
