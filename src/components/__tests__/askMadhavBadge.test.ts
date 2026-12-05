@@ -1,9 +1,49 @@
 import { ASK_MADHAV_COPY, badgeVisibleOn, routeHasTabBar } from "../askMadhav";
 
 describe("Ask Madhav launcher", () => {
-  it("shows on tabs and reading screens", () => {
-    for (const p of ["/home", "/explore", "/sloka/47", "/astrology", "/panchang", "/account", "/account/personalize"]) {
+  it("shows on tabs and pages people read or browse", () => {
+    for (const p of [
+      "/home",
+      "/explore",
+      "/practise",
+      "/astrology",
+      "/mood",
+      "/mood/anxious",
+      "/favorites",
+      "/panchang",
+      "/panchang-calendar",
+      "/astrology/muhurat",
+      "/astrology/horoscope",
+      "/astrology/transits",
+      "/astrology/members/abc/houses",
+      "/astrology/members/abc/reading",
+      "/you",
+      "/account/progress",
+      "/paths",
+    ]) {
       expect(badgeVisibleOn(p)).toBe(true);
+    }
+  });
+
+  it("steps aside where a page docks its own action bar", () => {
+    for (const p of [
+      "/explore/2",
+      "/sloka/47",
+      "/verse-of-the-day",
+      "/meditation",
+      "/paths/anxiety-7",
+      "/astrology/members",
+      "/astrology/members/abc",
+      "/astrology/milan",
+      "/wallpapers",
+    ]) {
+      expect(badgeVisibleOn(p)).toBe(false);
+    }
+  });
+
+  it("steps aside in forms and settings", () => {
+    for (const p of ["/search", "/account/settings", "/account/personalize", "/astrology/members/new", "/journal"]) {
+      expect(badgeVisibleOn(p)).toBe(false);
     }
   });
 
@@ -14,9 +54,13 @@ describe("Ask Madhav launcher", () => {
     expect(badgeVisibleOn(null)).toBe(false);
   });
 
-  it("clears the tab bar only on tab screens", () => {
-    expect(routeHasTabBar("/home")).toBe(true);
-    expect(routeHasTabBar("/sloka/47")).toBe(false);
+  it("clears the tab bar only on the five tab roots", () => {
+    for (const p of ["/home", "/explore", "/madhav-tab", "/practise", "/astrology"]) {
+      expect(routeHasTabBar(p)).toBe(true);
+    }
+    for (const p of ["/sloka/47", "/explore/2", "/mood", "/mood/anxious", "/you"]) {
+      expect(routeHasTabBar(p)).toBe(false);
+    }
   });
 
   it("greets as Madhav, in English and Hindi alike", () => {

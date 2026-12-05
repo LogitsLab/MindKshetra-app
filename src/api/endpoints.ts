@@ -1,4 +1,5 @@
 import { apiFetch, getApiUrl } from "@/api/client";
+import { usageCountsAllowed } from "@/analytics/usage";
 import type { Milestone } from "@/data/milestones";
 import type {
   AstrologyMember,
@@ -195,6 +196,9 @@ export const userApi = {
       }),
     });
   },
+  /** Remove one journal entry (members; the owner only). */
+  deleteJournal: (id: number | string) =>
+    apiFetch<{ ok: boolean }>(`/api/journal/${id}`, { method: "DELETE" }),
   /** Thin wrapper — 503 when COMMUNITY_REPORTS_ENABLED is paused. */
   report: (contentType: string, contentId: string, reason?: string) =>
     apiFetch<{ ok: boolean }>("/api/report", {
@@ -371,8 +375,10 @@ export const votdApi = {
 
 export const eventsApi = {
   /** Fire-and-forget; callers must never await this on a user-facing path. */
-  send: (name: string, props?: Record<string, unknown>) =>
-    apiFetch<{ ok: boolean }>("/api/events", {
+  send: (name: string, props?: Record<string, unknown>, opts?: { essential?: boolean }) =>
+    !opts?.essential && !usageCountsAllowed()
+      ? Promise.resolve({ ok: false })
+      : apiFetch<{ ok: boolean }>("/api/events", {
       method: "POST",
       body: JSON.stringify(props ? { name, props } : { name }),
     }).catch(() => ({ ok: false })),
@@ -603,6 +609,7 @@ export const profileApi = {
         handle: string;
         display_name: string | null;
         bio: string | null;
+        avatar_key?: string | null;
         is_public: boolean;
       } | null;
     }>("/api/profile"),
@@ -610,6 +617,7 @@ export const profileApi = {
     handle: string;
     displayName?: string;
     bio?: string;
+    avatarKey?: string;
     isPublic?: boolean;
   }) =>
     apiFetch<{ profile: unknown }>("/api/profile", {

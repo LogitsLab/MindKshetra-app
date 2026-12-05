@@ -1,244 +1,144 @@
 import React, { useEffect, useState } from "react";
-import { Linking, Pressable, ScrollView, StyleSheet, View } from "react-native";
+import { Linking } from "react-native";
 import { useRouter } from "expo-router";
-import { Screen } from "@/components/Screen";
-import { Text } from "@/components/Text";
-import { Button } from "@/components/Button";
-import { Panel } from "@/components/Panel";
-import { PageHero } from "@/components/PageHero";
-import { Rise } from "@/components/Rise";
 import { getApiUrl } from "@/api/client";
 import { eventsApi } from "@/api/endpoints";
-import { useLanguage } from "@/context/LanguageContext";
+import { Page, PageTitle } from "@/components/Page";
+import { Text } from "@/components/Text";
+import { Button } from "@/components/Button";
+import { Group, Note, PaintingCard, Row, SectionHeading } from "@/components/ui";
 import { useTheme } from "@/context/ThemeContext";
-import { COMMUNITY_ROUTE_TARGETS } from "@/data/community";
-import {
-  INSTAGRAM_URL,
-  WHATSAPP_CHANNEL_FALLBACK,
-  brandLinkRows,
-} from "@/lib/brandLinks";
+import { useTr } from "@/hooks/useYou";
+import { INSTAGRAM_HANDLE, INSTAGRAM_URL, WHATSAPP_CHANNEL_FALLBACK } from "@/lib/brandLinks";
+import { liveSitOpen } from "@/lib/kill-switch-public";
 import { images } from "@/theme/assets";
-import { spacing } from "@/theme/tokens";
 
-type CommunityLinks = {
-  whatsapp: string | null;
-  instagram: string | null;
-  website: string | null;
-};
-
-function linkOrNull(value: unknown): string | null {
+/**
+ * Sit together (design v3: Sangha, SanghaStates). A weekly live sit under one
+ * sky: join a channel, sit, mark that you came. Only attendance is recorded,
+ * and nothing about anyone is shown. Not a social feed.
+ */
+function httpsOrNull(value: unknown): string | null {
   return typeof value === "string" && value.startsWith("https://") ? value : null;
 }
 
-export default function CommunityScreen() {
+export default function SitTogetherScreen() {
   const router = useRouter();
+  const tr = useTr();
   const { colors } = useTheme();
-  const { t, lang } = useLanguage();
+  const [links, setLinks] = useState<{ whatsapp: string | null; instagram: string | null }>({ whatsapp: null, instagram: null });
   const [attended, setAttended] = useState(false);
-  const [attendanceBusy, setAttendanceBusy] = useState(false);
-  const [attendanceError, setAttendanceError] = useState(false);
-  const [remote, setRemote] = useState<CommunityLinks | null>(null);
-  const [linksReady, setLinksReady] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
     fetch(`${getApiUrl()}/api/community-links`)
-      .then(async (res) => {
-        if (!res.ok) throw new Error(String(res.status));
-        return (await res.json()) as Record<string, unknown>;
-      })
+      .then((res) => (res.ok ? (res.json() as Promise<Record<string, unknown>>) : Promise.reject(new Error(String(res.status)))))
       .then((data) => {
-        if (cancelled) return;
-        setRemote({
-          whatsapp: linkOrNull(data.whatsapp),
-          instagram: linkOrNull(data.instagram),
-          website: linkOrNull(data.website),
-        });
+        if (!cancelled) setLinks({ whatsapp: httpsOrNull(data.whatsapp), instagram: httpsOrNull(data.instagram) });
       })
-      .catch(() => {
-        if (!cancelled) setRemote(null);
-      })
-      .finally(() => {
-        if (!cancelled) setLinksReady(true);
-      });
+      .catch(() => undefined);
     return () => {
       cancelled = true;
     };
   }, []);
 
-  const whatsapp = remote?.whatsapp ?? WHATSAPP_CHANNEL_FALLBACK;
-  const instagram = remote?.instagram ?? INSTAGRAM_URL;
-  const followRows = brandLinkRows({ whatsapp, instagram }).map((row) => ({
-    ...row,
-    label:
-      lang === "hi" && row.id === "whatsapp"
-        ? "व्हाट्सऐप चैनल"
-        : lang === "hi" && row.id === "instagram"
-          ? `इंस्टाग्राम ${row.label.replace("Instagram ", "")}`
-          : lang === "hi" && row.id === "website"
-            ? "वेबसाइट"
-            : lang === "hi" && row.id === "support"
-              ? "सहयोग"
-              : lang === "hi" && row.id === "privacy"
-                ? "गोपनीयता"
-                : row.label,
-  }));
+  if (!liveSitOpen()) {
+    return (
+      <Page testID="screen-community" title={tr("Sit together", "साथ बैठें")} fallback="/(tabs)/practise">
+        <Text variant="display" accessibilityRole="header" style={{ marginTop: 16 }}>
+          {tr("Sitting together opens soon", "साथ बैठना जल्द खुलेगा")}
+        </Text>
+        <Text variant="soft" style={{ marginTop: 10 }}>
+          {tr(
+            "Weekly live sits begin once enough of us practise daily. Your own practice doesn’t change.",
+            "साप्ताहिक सामूहिक बैठकें तब शुरू होंगी जब हम में से पर्याप्त लोग रोज़ अभ्यास करेंगे। आपका अपना अभ्यास वैसा ही रहेगा।"
+          )}
+        </Text>
+        <Button
+          style={{ marginTop: 24 }}
+          icon="timer"
+          label={tr("Sit on your own · timer", "स्वयं बैठें · टाइमर")}
+          onPress={() => router.push("/meditation/silent")}
+        />
+      </Page>
+    );
+  }
 
   async function markAttended() {
-    setAttendanceBusy(true);
-    setAttendanceError(false);
-    const result = await eventsApi.send("sangha_attended", {
-      source: "mobile_sangha",
-    });
+    setBusy(true);
+    setFailed(false);
+    const result = await eventsApi.send("sangha_attended", { source: "mobile_sangha" }, { essential: true });
     if (result.ok) setAttended(true);
-    else setAttendanceError(true);
-    setAttendanceBusy(false);
+    else setFailed(true);
+    setBusy(false);
   }
 
   return (
-    <Screen atmosphere="soft" padded={false} edges={["left", "right"]}>
-      <ScrollView
-        contentContainerStyle={{ paddingHorizontal: spacing.md, paddingBottom: spacing.xxl }}
-        showsVerticalScrollIndicator={false}
-      >
-        <Rise>
-          <PageHero
-            fullBleed
-            backFallback="/(tabs)/home"
-            image={images.pathCommunity}
-            eyebrow={t("homeBlockSanghaTitle")}
-            title={t("homeTogetherTitle")}
-            intro={t("homeTogetherBlurb")}
-          />
-        </Rise>
-
-        <Rise delay={40} style={{ marginTop: spacing.xl }}>
-          <Panel>
-            <Text variant="title" style={{ fontSize: 20 }}>
-              {t("homeBlockSanghaTitle")}
-            </Text>
-            <Text variant="muted" style={{ marginTop: spacing.xs }}>
-              {t("homeBlockSanghaBody")}
-            </Text>
-            <View style={styles.linkRow}>
-              <Pressable
-                accessibilityRole="link"
-                accessibilityLabel={t("sanghaJoinWhatsApp")}
-                onPress={() => {
-                  void import("@/analytics/meta").then((m) =>
-                    m.MetaEvents.joinCommunity()
-                  );
-                  void Linking.openURL(whatsapp);
-                }}
-              >
-                <Text color={colors.brassSoft}>{t("sanghaJoinWhatsApp")}</Text>
-              </Pressable>
-              <Pressable
-                accessibilityRole="link"
-                accessibilityLabel="Instagram"
-                onPress={() => void Linking.openURL(instagram)}
-              >
-                <Text color={colors.brassSoft}>Instagram</Text>
-              </Pressable>
-              {linksReady && !whatsapp ? (
-                <Text variant="muted">{t("sanghaChannelsSoon")}</Text>
-              ) : null}
-            </View>
-            <View style={{ marginTop: spacing.md }}>
-              <Button
-                label={attended ? t("sanghaAttendedDone") : t("sanghaAttended")}
-                variant={attended ? "ghost" : "primary"}
-                onPress={() => void markAttended()}
-                disabled={attended || attendanceBusy}
-                loading={attendanceBusy}
-              />
-              {attendanceError ? (
-                <Text
-                  accessibilityRole="alert"
-                  variant="soft"
-                  color={colors.danger}
-                  style={{ marginTop: spacing.sm }}
-                >
-                  {t("sanghaAttendanceFailed")}
-                </Text>
-              ) : null}
-            </View>
-          </Panel>
-        </Rise>
-
-        <Rise delay={60} style={{ marginTop: spacing.md }}>
-          <Panel>
-            <Text variant="title" style={{ fontSize: 18 }}>
-              {lang === "hi" ? "हमसे जुड़ें" : "Follow us"}
-            </Text>
-            <View style={styles.linkRow}>
-              {followRows.map((row) => (
-                <Pressable
-                  key={row.id}
-                  accessibilityRole="link"
-                  accessibilityLabel={row.label}
-                  onPress={() => void Linking.openURL(row.href)}
-                >
-                  <Text color={colors.brassSoft}>{row.label}</Text>
-                </Pressable>
-              ))}
-            </View>
-          </Panel>
-        </Rise>
-
-        <Rise delay={80} style={{ marginTop: spacing.md }}>
-          <Pressable onPress={() => router.push("/paths")}>
-            <Panel>
-              <Text variant="title" style={{ fontSize: 18 }}>
-                {t("homeBlockPathsTitle")}
-              </Text>
-              <Text variant="muted" style={{ marginTop: spacing.xs }}>
-                {t("homeBlockPathsBody")}
-              </Text>
-            </Panel>
-          </Pressable>
-        </Rise>
-
-        <Rise delay={120} style={{ marginTop: spacing.md }}>
-          <Pressable onPress={() => router.push(COMMUNITY_ROUTE_TARGETS.care)}>
-            <Panel>
-              <Text variant="title" style={{ fontSize: 18 }}>
-                {t("homeBlockCareTitle")}
-              </Text>
-              <Text variant="muted" style={{ marginTop: spacing.xs }}>
-                {t("homeBlockCareBody")}
-              </Text>
-            </Panel>
-          </Pressable>
-        </Rise>
-
-        <Rise delay={160} style={{ marginTop: spacing.md }}>
-          <Pressable onPress={() => router.push(COMMUNITY_ROUTE_TARGETS.support)}>
-            <Panel>
-              <Text variant="title" style={{ fontSize: 18 }}>
-                {t("homeBlockSupportTitle")}
-              </Text>
-              <Text variant="muted" style={{ marginTop: spacing.xs }}>
-                {t("homeBlockSupportBody")}
-              </Text>
-              <Text
-                variant="muted"
-                color={colors.brassSoft}
-                style={{ marginTop: spacing.sm }}
-              >
-                {t("supportOpenDana")} →
-              </Text>
-            </Panel>
-          </Pressable>
-        </Rise>
-      </ScrollView>
-    </Screen>
+    <Page
+      testID="screen-community"
+      fallback="/(tabs)/practise"
+      footer={
+        <Button
+          testID="sangha-attended"
+          label={
+            attended
+              ? tr("Marked. Thank you for sitting.", "दर्ज हो गया। साथ बैठने के लिए धन्यवाद।")
+              : failed
+                ? tr("Try again", "फिर कोशिश करें")
+                : tr("I attended this week", "मैंने इस सप्ताह भाग लिया")
+          }
+          loading={busy}
+          disabled={attended}
+          onPress={() => void markAttended()}
+        />
+      }
+    >
+      <PageTitle>{tr("Sit together", "साथ बैठें")}</PageTitle>
+      <PaintingCard image={images.pathCommunity} height={140} lamp style={{ marginTop: 16 }}>
+        <Text variant="label" color={colors.brassSoft}>
+          {tr("This week’s live sit", "इस सप्ताह की सामूहिक बैठक")}
+        </Text>
+        <Text variant="title" style={{ marginTop: 4 }}>
+          {tr("Sunday · 19:00 IST", "रविवार · १९:०० IST")}
+        </Text>
+        <Text variant="soft" style={{ marginTop: 4 }}>
+          {tr("Twenty minutes: one verse, then silence together.", "बीस मिनट: एक श्लोक, फिर साथ में मौन।")}
+        </Text>
+      </PaintingCard>
+      <SectionHeading title={tr("Join a channel", "किसी चैनल से जुड़ें")} />
+      <Group>
+        <Row
+          icon="people"
+          title={tr("WhatsApp channel", "व्हाट्सऐप चैनल")}
+          subtitle={tr("Reminders and the live link", "याद और लाइव लिंक")}
+          external
+          testID="sangha-whatsapp"
+          onPress={() => void Linking.openURL(links.whatsapp ?? WHATSAPP_CHANNEL_FALLBACK)}
+        />
+        <Row
+          icon="star"
+          title="Instagram"
+          subtitle={INSTAGRAM_HANDLE}
+          external
+          onPress={() => void Linking.openURL(links.instagram ?? INSTAGRAM_URL)}
+        />
+      </Group>
+      <Note icon="shield">
+        {tr(
+          "We only record that you came. Nothing about you is shown to anyone.",
+          "हम केवल आपकी उपस्थिति दर्ज करते हैं। आपके बारे में कुछ भी किसी को नहीं दिखता।"
+        )}
+      </Note>
+      {failed ? (
+        <Text variant="soft" color={colors.danger} accessibilityRole="alert" style={{ marginTop: 12 }}>
+          {tr(
+            "Couldn’t record that you came. Check your connection and try again.",
+            "आपकी उपस्थिति दर्ज नहीं हो सकी। कनेक्शन देखें और फिर कोशिश करें।"
+          )}
+        </Text>
+      ) : null}
+    </Page>
   );
 }
-
-const styles = StyleSheet.create({
-  linkRow: {
-    marginTop: spacing.md,
-    gap: spacing.sm,
-  },
-});

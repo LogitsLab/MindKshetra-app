@@ -67,6 +67,8 @@ export type JournalEntry = {
   id: string;
   sloka_id: number | null;
   reflection: string;
+  /** verse | reflection | gratitude | insight */
+  kind?: string | null;
   created_at: string;
 };
 

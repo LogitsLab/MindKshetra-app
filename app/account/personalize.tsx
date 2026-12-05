@@ -1,353 +1,373 @@
 import React, { useCallback, useEffect, useState } from "react";
-import {
-  ActivityIndicator,
-  Pressable,
-  StyleSheet,
-  TextInput,
-  View,
-} from "react-native";
-import AsyncStorage from "@react-native-async-storage/async-storage";
+import { StyleSheet, View } from "react-native";
 import { useRouter } from "expo-router";
-import { Screen } from "@/components/Screen";
-import { KeyboardFormScroll, fieldInputProps } from "@/components/KeyboardForm";
+import AsyncStorage from "@react-native-async-storage/async-storage";
+import { Page, PageTitle } from "@/components/Page";
 import { Text } from "@/components/Text";
 import { Button } from "@/components/Button";
+import { FluteSettings } from "@/components/FluteSwitch";
+import { Sheet } from "@/components/Sheet";
+import { ReadingSettingsSheet } from "@/components/gita/ReadingSettingsSheet";
+import { Chip, ChipWrap, ChoiceCard, Group, Row, SectionHeading, Segmented, Toggle } from "@/components/ui";
+import { userApi } from "@/api/endpoints";
 import { useAuth } from "@/context/AuthContext";
 import { useLanguage } from "@/context/LanguageContext";
+import { useTextScale } from "@/context/TextScaleContext";
 import { useTheme } from "@/context/ThemeContext";
-import { userApi } from "@/api/endpoints";
+import { useNotifications } from "@/hooks/useNotifications";
+import { usePanchangCity } from "@/hooks/usePanchangCity";
+import { useReadingPrefs, type VerseOpenPref } from "@/hooks/useReadingPrefs";
+import { useNum, useTr } from "@/hooks/useYou";
 import {
-  DAILY_TIME_OPTIONS,
+  EMPTY_PERSONALIZATION,
   GOALS,
-  GUIDANCE_STYLES,
-  INSPIRATIONS,
-  ONBOARDING_COPY,
   ONBOARDING_VERSION,
   PERSONALIZATION_STORAGE_KEY,
   type GoalId,
   type GuidanceStyleId,
-  type InspirationId,
+  type PersonalizationDraft,
 } from "@/data/personalization";
-import { radii, spacing } from "@/theme/tokens";
+import { setUsageCounts, usageCountsAllowed } from "@/storage/local";
+import { getAppVersion } from "@/utils/appVersion";
+import { exportMyData } from "@/utils/exportData";
 
 /**
- * Post-onboarding settings editor — same lists as the detailed onboarding
- * wizard, without replaying the full multi-step flow.
+ * Settings (design v3: Settings). Language, appearance, sound, the choices
+ * from the first day, reading, practice, privacy and the account. Every
+ * change saves as it is made.
  */
-export default function PersonalizeSettingsScreen() {
-  const { colors } = useTheme();
-  const { lang, setLang, t } = useLanguage();
-  const { isSignedIn, isAnonymous } = useAuth();
+const TIMES = [
+  { minutes: 5, en: "5 min", hi: "५ मि" },
+  { minutes: 10, en: "10 min", hi: "१० मि" },
+  { minutes: 20, en: "20 min", hi: "२० मि" },
+  { minutes: 30, en: "30 min", hi: "३० मि" },
+  { minutes: 60, en: "1 hr+", hi: "१ घं+" },
+] as const;
+
+const sentence = (s: string) => s.charAt(0) + s.slice(1).toLowerCase();
+
+export default function SettingsScreen() {
   const router = useRouter();
-  const L = lang === "hi" ? "hi" : "en";
-  const copy = ONBOARDING_COPY;
+  const tr = useTr();
+  const num = useNum();
+  const { lang, setLang } = useLanguage();
+  const { preference, setPreference } = useTheme();
+  const { scale } = useTextScale();
+  const { prefs, update } = useReadingPrefs();
+  const { city } = usePanchangCity();
+  const { user, isSignedIn, isAnonymous } = useAuth();
+  const notifications = useNotifications();
+  const member = isSignedIn && !isAnonymous;
 
-  const [goals, setGoals] = useState<GoalId[]>([]);
-  const [inspirations, setInspirations] = useState<InspirationId[]>([]);
-  const [dailyTimeMinutes, setDailyTimeMinutes] = useState(10);
-  const [guidanceStyle, setGuidanceStyle] =
-    useState<GuidanceStyleId>("balanced");
-  const [displayName, setDisplayName] = useState("");
-  const [busy, setBusy] = useState(false);
-  const [hydrating, setHydrating] = useState(true);
-  const [status, setStatus] = useState<string | null>(null);
-
-  const applyDraft = useCallback(
-    (draft: {
-      goals?: GoalId[];
-      inspirations?: InspirationId[];
-      dailyTimeMinutes?: number | null;
-      guidanceStyle?: GuidanceStyleId | null;
-      displayName?: string;
-      preferredLanguage?: "en" | "hi" | null;
-    }) => {
-      if (Array.isArray(draft.goals)) setGoals(draft.goals);
-      if (Array.isArray(draft.inspirations)) setInspirations(draft.inspirations);
-      if (typeof draft.dailyTimeMinutes === "number") {
-        setDailyTimeMinutes(draft.dailyTimeMinutes);
-      }
-      if (draft.guidanceStyle) setGuidanceStyle(draft.guidanceStyle);
-      if (typeof draft.displayName === "string") setDisplayName(draft.displayName);
-      if (draft.preferredLanguage === "hi" || draft.preferredLanguage === "en") {
-        setLang(draft.preferredLanguage);
-      }
-    },
-    [setLang]
-  );
-
-  const hydrate = useCallback(async () => {
-    // Offline draft first for instant paint; server prefs win when signed in.
-    try {
-      const raw = await AsyncStorage.getItem(PERSONALIZATION_STORAGE_KEY);
-      if (raw) applyDraft(JSON.parse(raw));
-    } catch {
-      /* ignore */
-    }
-
-    if (isSignedIn && !isAnonymous) {
-      try {
-        const prefs = await userApi.preferences();
-        applyDraft({
-          goals: prefs.goals as GoalId[] | undefined,
-          inspirations: prefs.inspirations as InspirationId[] | undefined,
-          dailyTimeMinutes: prefs.dailyTimeMinutes as number | null | undefined,
-          guidanceStyle: prefs.guidanceStyle as GuidanceStyleId | null | undefined,
-          displayName: prefs.displayName as string | undefined,
-          preferredLanguage: prefs.preferredLanguage as "en" | "hi" | null | undefined,
-        });
-      } catch {
-        /* keep draft */
-      }
-    }
-    setHydrating(false);
-  }, [applyDraft, isSignedIn, isAnonymous]);
+  const [draft, setDraft] = useState<PersonalizationDraft>({ ...EMPTY_PERSONALIZATION, preferredLanguage: lang });
+  const [goalsOpen, setGoalsOpen] = useState(false);
+  const [readingOpen, setReadingOpen] = useState(false);
+  const [usage, setUsage] = useState(usageCountsAllowed());
+  const [saveError, setSaveError] = useState(false);
 
   useEffect(() => {
-    void hydrate();
-  }, [hydrate]);
-
-  function toggleGoal(id: GoalId) {
-    setGoals((g) => (g.includes(id) ? g.filter((x) => x !== id) : [...g, id]));
-  }
-
-  function toggleInspiration(id: InspirationId) {
-    setInspirations((g) =>
-      g.includes(id) ? g.filter((x) => x !== id) : [...g, id]
-    );
-  }
-
-  async function save() {
-    setBusy(true);
-    setStatus(null);
-    const payload = {
-      goals,
-      inspirations,
-      dailyTimeMinutes,
-      guidanceStyle,
-      displayName,
-      preferredLanguage: lang === "hi" ? "hi" : "en",
-      skipped: false,
-      onboardingVersion: ONBOARDING_VERSION,
-    };
-    try {
-      await AsyncStorage.setItem(
-        PERSONALIZATION_STORAGE_KEY,
-        JSON.stringify(payload)
-      );
-      if (isSignedIn && !isAnonymous) {
-        await userApi.updatePreferences(payload);
+    let alive = true;
+    (async () => {
+      try {
+        const raw = await AsyncStorage.getItem(PERSONALIZATION_STORAGE_KEY);
+        if (raw && alive) setDraft((d) => ({ ...d, ...(JSON.parse(raw) as Partial<PersonalizationDraft>) }));
+      } catch {
+        /* keep defaults */
       }
-      setStatus(L === "hi" ? "सहेजा गया" : "Saved");
-      router.back();
-    } catch {
-      setStatus(L === "hi" ? "सहेज नहीं सके" : "Could not save");
-    } finally {
-      setBusy(false);
-    }
-  }
+      if (!member) return;
+      try {
+        const p = await userApi.preferences();
+        if (!alive) return;
+        setDraft((d) => ({
+          ...d,
+          goals: Array.isArray(p.goals) ? (p.goals as GoalId[]) : d.goals,
+          dailyTimeMinutes: typeof p.dailyTimeMinutes === "number" ? p.dailyTimeMinutes : d.dailyTimeMinutes,
+          guidanceStyle: (p.guidanceStyle as GuidanceStyleId | null) ?? d.guidanceStyle,
+          displayName: typeof p.displayName === "string" ? p.displayName : d.displayName,
+        }));
+      } catch {
+        /* the phone's copy stands */
+      }
+    })();
+    return () => {
+      alive = false;
+    };
+  }, [member]);
 
-  const chip = (active: boolean) => [
-    styles.chip,
-    {
-      borderColor: active ? colors.brass : colors.line,
-      backgroundColor: active ? "rgba(201,162,39,0.12)" : colors.field,
+  /** Saves one change on this phone and, for members, to the account. */
+  const savePractice = useCallback(
+    async (patch: Partial<PersonalizationDraft>) => {
+      const next = { ...draft, ...patch, preferredLanguage: lang, skipped: false };
+      setDraft(next);
+      setSaveError(false);
+      try {
+        await AsyncStorage.setItem(
+          PERSONALIZATION_STORAGE_KEY,
+          JSON.stringify({ ...next, onboardingVersion: ONBOARDING_VERSION })
+        );
+        if (member) await userApi.updatePreferences({ ...patch, onboardingVersion: ONBOARDING_VERSION });
+      } catch {
+        setSaveError(true);
+      }
     },
-  ];
+    [draft, lang, member]
+  );
+
+  const changeLanguage = (v: "en" | "hi") => {
+    setLang(v);
+    if (member) void userApi.updatePreferences({ preferredLanguage: v }).catch(() => undefined);
+  };
+
+  const goalLabel = (id: GoalId) => {
+    const g = GOALS.find((x) => x.id === id);
+    if (!g) return id;
+    return lang === "hi" ? g.hi : sentence(g.en);
+  };
+
+  const scaleLabel =
+    scale === "sm" ? tr("Small", "छोटा") : scale === "lg" ? tr("Large", "बड़ा") : tr("Medium", "मध्यम");
+  const scriptLabel =
+    prefs.script === "devanagari"
+      ? tr("Devanagari", "देवनागरी")
+      : prefs.script === "iast"
+        ? "IAST"
+        : tr("Devanagari + IAST", "देवनागरी + IAST");
+  const notifValue = notifications.loaded
+    ? notifications.onCount > 0
+      ? tr(`${notifications.onCount} on`, `${num(notifications.onCount)} चालू`)
+      : tr("Off", "बंद")
+    : undefined;
+  const cityName = lang === "hi" ? city.nameHi ?? city.name : city.name;
 
   return (
-    <Screen>
-      <KeyboardFormScroll
-        contentContainerStyle={styles.pad}
-        showsVerticalScrollIndicator={false}
-        keyboardShouldPersistTaps="handled"
-      >
-        <Text variant="eyebrow" color={colors.brassSoft}>
-          {t("settingsTitle")}
-        </Text>
-        <Text variant="soft" style={styles.blurb}>
-          {t("personalizeBlurb")}
-        </Text>
+    <Page testID="screen-settings" fallback="/profile">
+      <PageTitle>{tr("Settings", "सेटिंग्स")}</PageTitle>
 
-        {hydrating ? (
-          <ActivityIndicator color={colors.brass} style={{ marginTop: spacing.lg }} />
-        ) : (
-          <>
-        <Text variant="eyebrow" color={colors.brassSoft} style={styles.section}>
-          {copy.setup.name[L]}
-        </Text>
-        <TextInput
-          value={displayName}
-          onChangeText={setDisplayName}
-          placeholder={copy.setup.namePlaceholder[L]}
-          placeholderTextColor={colors.textMuted}
-          {...fieldInputProps}
-          style={[
-            styles.input,
-            { color: colors.text, borderColor: colors.line, backgroundColor: colors.field },
-          ]}
-        />
-
-        <Text variant="eyebrow" color={colors.brassSoft} style={styles.section}>
-          {copy.setup.language[L]}
-        </Text>
-        <View style={styles.row}>
-          {(["en", "hi"] as const).map((code) => (
-            <Pressable
-              key={code}
-              onPress={() => setLang(code)}
-              style={chip(lang === code)}
-            >
-              <Text color={lang === code ? colors.brassSoft : colors.textSoft}>
-                {code === "en" ? "English" : "हिंदी"}
-              </Text>
-            </Pressable>
-          ))}
-        </View>
-
-        <Text variant="eyebrow" color={colors.brassSoft} style={styles.section}>
-          {copy.goals.title[L]}
-        </Text>
-        <View style={styles.wrap}>
-          {GOALS.map((g) => {
-            const active = goals.includes(g.id);
-            return (
-              <Pressable key={g.id} onPress={() => toggleGoal(g.id)} style={chip(active)}>
-                <Text color={active ? colors.brassSoft : colors.textSoft}>
-                  {L === "hi" ? g.hi : g.en}
-                </Text>
-              </Pressable>
-            );
-          })}
-        </View>
-
-        <Text variant="eyebrow" color={colors.brassSoft} style={styles.section}>
-          {copy.inspirations.title[L]}
-        </Text>
-        <View style={styles.wrap}>
-          {INSPIRATIONS.map((item) => {
-            const active = inspirations.includes(item.id);
-            return (
-              <Pressable
-                key={item.id}
-                onPress={() => toggleInspiration(item.id)}
-                style={chip(active)}
-              >
-                <Text color={active ? colors.brassSoft : colors.textSoft}>
-                  {L === "hi" ? item.hi : item.en}
-                </Text>
-              </Pressable>
-            );
-          })}
-          <Pressable
-            onPress={() => setInspirations([])}
-            style={chip(inspirations.length === 0)}
-          >
-            <Text
-              color={
-                inspirations.length === 0 ? colors.brassSoft : colors.textSoft
-              }
-            >
-              {copy.inspirations.none[L]}
-            </Text>
-          </Pressable>
-        </View>
-
-        <Text variant="eyebrow" color={colors.brassSoft} style={styles.section}>
-          {copy.time.title[L]}
-        </Text>
-        <View style={styles.wrap}>
-          {DAILY_TIME_OPTIONS.map((opt) => {
-            const active = dailyTimeMinutes === opt.minutes;
-            return (
-              <Pressable
-                key={opt.minutes}
-                onPress={() => setDailyTimeMinutes(opt.minutes)}
-                style={chip(active)}
-              >
-                <Text color={active ? colors.brassSoft : colors.textSoft}>
-                  {L === "hi" ? opt.hi : opt.en}
-                </Text>
-              </Pressable>
-            );
-          })}
-        </View>
-
-        <Text variant="eyebrow" color={colors.brassSoft} style={styles.section}>
-          {copy.setup.guidance[L]}
-        </Text>
-        <Text variant="soft" style={{ marginTop: spacing.sm }}>
-          {copy.setup.guidanceBody[L]}
-        </Text>
-        <View style={{ marginTop: spacing.md, gap: spacing.sm }}>
-          {GUIDANCE_STYLES.map((g) => {
-            const active = guidanceStyle === g.id;
-            return (
-              <Pressable
-                key={g.id}
-                onPress={() => setGuidanceStyle(g.id)}
-                style={[
-                  chip(active),
-                  {
-                    width: "100%",
-                    alignItems: "flex-start",
-                    paddingVertical: spacing.sm + 2,
-                  },
-                ]}
-              >
-                <Text color={active ? colors.brassSoft : colors.textSoft}>
-                  {L === "hi" ? g.hi : g.en}
-                </Text>
-                <Text
-                  variant="muted"
-                  style={{ marginTop: 4, fontSize: 12, lineHeight: 17 }}
-                >
-                  {L === "hi" ? g.blurbHi : g.blurbEn}
-                </Text>
-              </Pressable>
-            );
-          })}
-        </View>
-
-        {busy ? (
-          <ActivityIndicator color={colors.brass} style={{ marginTop: spacing.lg }} />
-        ) : (
-          <View style={{ marginTop: spacing.lg }}>
-            <Button
-              label={L === "hi" ? "यात्रा सहेजें" : "Save journey"}
-              onPress={() => void save()}
-            />
-          </View>
+      <SectionHeading title={tr("Language", "भाषा")} />
+      <Segmented
+        options={[
+          { value: "en", label: "English" },
+          { value: "hi", label: "हिंदी" },
+        ]}
+        value={lang}
+        onChange={(v) => changeLanguage(v as "en" | "hi")}
+      />
+      <Text variant="muted" style={styles.note}>
+        {tr(
+          "Everything is written in both languages, side by side. Nothing is machine-translated.",
+          "सब कुछ दोनों भाषाओं में साथ-साथ लिखा गया है। कुछ भी मशीन-अनुवाद नहीं।"
         )}
-        {status ? (
-          <Text variant="muted" style={{ marginTop: spacing.sm, textAlign: "center" }}>
-            {status}
+      </Text>
+
+      <SectionHeading title={tr("Appearance", "रूप-रंग")} />
+      <Segmented
+        options={[
+          { value: "system", label: tr("System", "सिस्टम") },
+          { value: "light", label: tr("Light", "हल्का") },
+          { value: "dark", label: tr("Dark", "गहरा") },
+        ]}
+        value={preference}
+        onChange={(v) => setPreference(v as "system" | "light" | "dark")}
+      />
+      <Text variant="muted" style={styles.note} testID="settings-theme">
+        {tr(
+          "System follows your phone, light by day and dark by night if your phone does.",
+          "सिस्टम आपके फ़ोन के अनुसार चलता है, फ़ोन चाहे तो दिन में हल्का और रात में गहरा।"
+        )}
+      </Text>
+
+      <FluteSettings />
+
+      <SectionHeading title={tr("Your practice", "आपका अभ्यास")} />
+      <Text variant="label">{tr("What brings you here", "आप यहाँ क्यों आए हैं")}</Text>
+      <ChipWrap style={styles.controlGap}>
+        {draft.goals.map((g) => (
+          <Chip key={g} label={goalLabel(g)} selected onPress={() => setGoalsOpen(true)} />
+        ))}
+        <Chip testID="settings-goals" icon="pencil" label={tr("Change", "बदलें")} onPress={() => setGoalsOpen(true)} />
+      </ChipWrap>
+
+      <Text variant="label" style={styles.labelGap}>
+        {tr("Time each day", "प्रतिदिन समय")}
+      </Text>
+      <Segmented
+        style={styles.controlGap}
+        options={TIMES.map((t) => ({ value: String(t.minutes), label: tr(t.en, t.hi) }))}
+        value={String(draft.dailyTimeMinutes ?? 10)}
+        onChange={(v) => void savePractice({ dailyTimeMinutes: Number(v) })}
+      />
+
+      <Text variant="label" style={styles.labelGap}>
+        {tr("How we guide you", "मार्गदर्शन का ढंग")}
+      </Text>
+      <Segmented
+        style={styles.controlGap}
+        options={[
+          { value: "balanced", label: tr("Balanced", "संतुलित") },
+          { value: "gita_first", label: tr("Gita first", "गीता पहले") },
+          { value: "practice_first", label: tr("Practice first", "अभ्यास पहले") },
+        ]}
+        value={draft.guidanceStyle ?? "balanced"}
+        onChange={(v) => void savePractice({ guidanceStyle: v as GuidanceStyleId })}
+      />
+
+      <Text variant="label" style={styles.labelGap}>
+        {tr("How verses open", "श्लोक कैसे खुलें")}
+      </Text>
+      <Segmented
+        style={styles.controlGap}
+        options={[
+          { value: "plain", label: tr("Plain words", "सरल शब्द") },
+          { value: "meaning", label: tr("Meaning", "अर्थ") },
+          { value: "commentary", label: tr("Commentaries", "व्याख्याएँ") },
+        ]}
+        value={prefs.open}
+        onChange={(v) => update({ open: v as VerseOpenPref })}
+      />
+      <Text variant="muted" style={styles.note}>
+        {tr(
+          "These are the choices from your first day. Change them whenever your practice changes.",
+          "ये आपके पहले दिन के चुनाव हैं। अभ्यास बदले तो इन्हें कभी भी बदलें।"
+        )}
+      </Text>
+      {saveError ? (
+        <Text variant="muted" accessibilityRole="alert" style={styles.note}>
+          {tr(
+            "Saved on this phone. Your account will catch up when you are online.",
+            "इस फ़ोन पर सहेजा गया। ऑनलाइन होने पर आपका खाता भी अपडेट होगा।"
+          )}
+        </Text>
+      ) : null}
+
+      <SectionHeading title={tr("Reading", "पठन")} />
+      <Group>
+        <Row icon="textSize" title={tr("Text size", "अक्षर आकार")} value={scaleLabel} onPress={() => setReadingOpen(true)} />
+        <Row icon="book" title={tr("Script", "लिपि")} value={scriptLabel} onPress={() => setReadingOpen(true)} />
+        <View style={styles.toggleRow}>
+          <Text variant="body" style={{ flex: 1 }}>
+            {tr("Keep screen awake while reading", "पढ़ते समय स्क्रीन चालू रखें")}
           </Text>
+          <Toggle
+            value={prefs.keepAwake}
+            onValueChange={(v) => update({ keepAwake: v })}
+            label={tr("Keep screen awake", "स्क्रीन चालू रखें")}
+          />
+        </View>
+      </Group>
+
+      <SectionHeading title={tr("Practice", "अभ्यास")} />
+      <Group>
+        <Row
+          icon="bell"
+          title={tr("Notifications", "सूचनाएँ")}
+          value={notifValue}
+          testID="settings-notifications"
+          onPress={() => router.push("/account/notifications")}
+        />
+        <Row
+          icon="pin"
+          title={tr("Panchang city", "पंचांग का शहर")}
+          value={cityName}
+          testID="settings-panchang-city"
+          onPress={() => router.push("/panchang-city")}
+        />
+        <Row
+          icon="pulse"
+          title={tr("Motion", "गति")}
+          subtitle={tr("Reduced motion turns every animation off", "कम गति हर एनिमेशन बंद कर देती है")}
+          value={tr("As your phone", "फ़ोन के अनुसार")}
+          chevron={false}
+        />
+      </Group>
+
+      <SectionHeading title={tr("Privacy and data", "निजता और डेटा")} />
+      <Group>
+        <View style={styles.toggleRow}>
+          <View style={{ flex: 1, minWidth: 0 }}>
+            <Text variant="body">{tr("Usage counts", "उपयोग गणना")}</Text>
+            <Text variant="muted">
+              {tr("First-party only, no IP address or device ID", "केवल अपनी, न IP पता न डिवाइस ID")}
+            </Text>
+          </View>
+          <Toggle
+            value={usage}
+            onValueChange={(v) => {
+              setUsage(v);
+              void setUsageCounts(v);
+            }}
+            label={tr("Usage counts", "उपयोग गणना")}
+          />
+        </View>
+        {member ? (
+          <Row
+            icon="download"
+            title={tr("Download my data", "मेरा डेटा डाउनलोड करें")}
+            testID="settings-export"
+            onPress={() => void exportMyData().catch(() => undefined)}
+          />
         ) : null}
-          </>
-        )}
-      </KeyboardFormScroll>
-    </Screen>
+        <Row icon="shield" title={tr("Privacy, plainly", "निजता, साफ़-साफ़")} testID="settings-privacy" onPress={() => router.push("/privacy")} />
+      </Group>
+
+      <SectionHeading title={tr("Account", "खाता")} />
+      <Group>
+        <Row
+          icon="user"
+          title={tr("Account", "खाता")}
+          value={member ? user?.email ?? undefined : isSignedIn ? tr("Guest", "अतिथि") : tr("Sign in", "साइन इन")}
+          testID="settings-account"
+          onPress={() => router.push("/account")}
+        />
+        <Row
+          icon="info"
+          title={tr("About MindKshetra", "MindKshetra के बारे में")}
+          value={tr(`Version ${getAppVersion()}`, `संस्करण ${num(getAppVersion())}`)}
+          testID="settings-about"
+          onPress={() => router.push({ pathname: "/support", params: { view: "about" } })}
+        />
+      </Group>
+
+      <ReadingSettingsSheet visible={readingOpen} onClose={() => setReadingOpen(false)} />
+
+      <Sheet
+        visible={goalsOpen}
+        onClose={() => setGoalsOpen(false)}
+        title={tr("What brings you here", "आप यहाँ क्यों आए हैं")}
+      >
+        <View style={{ gap: 10 }}>
+          {GOALS.map((g) => {
+            const on = draft.goals.includes(g.id);
+            return (
+              <ChoiceCard
+                key={g.id}
+                role="checkbox"
+                title={lang === "hi" ? g.hi : sentence(g.en)}
+                selected={on}
+                onPress={() =>
+                  void savePractice({
+                    goals: on ? draft.goals.filter((x) => x !== g.id) : [...draft.goals, g.id],
+                  })
+                }
+              />
+            );
+          })}
+        </View>
+        <Button style={{ marginTop: 16 }} label={tr("Done", "हो गया")} onPress={() => setGoalsOpen(false)} />
+      </Sheet>
+    </Page>
   );
 }
 
 const styles = StyleSheet.create({
-  pad: { padding: spacing.lg, paddingBottom: spacing.xxl },
-  title: { marginTop: spacing.xs },
-  blurb: { marginTop: spacing.sm, marginBottom: spacing.md },
-  section: { marginTop: spacing.lg, marginBottom: spacing.sm },
-  row: { flexDirection: "row", flexWrap: "wrap", gap: spacing.sm },
-  wrap: { flexDirection: "row", flexWrap: "wrap", gap: spacing.sm },
-  chip: {
-    borderWidth: StyleSheet.hairlineWidth * 2,
-    borderRadius: radii.sm,
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.sm,
-  },
-  input: {
-    borderWidth: StyleSheet.hairlineWidth * 2,
-    borderRadius: radii.sm,
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.sm,
-    fontSize: 16,
+  note: { marginTop: 10 },
+  labelGap: { marginTop: 18 },
+  controlGap: { marginTop: 8 },
+  toggleRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+    minHeight: 64,
+    paddingHorizontal: 16,
+    paddingVertical: 12,
   },
 });

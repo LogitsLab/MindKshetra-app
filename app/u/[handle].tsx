@@ -1,157 +1,132 @@
 import React, { useEffect, useState } from "react";
-import { ActivityIndicator, StyleSheet, View } from "react-native";
-import { useLocalSearchParams } from "expo-router";
-import { Screen } from "@/components/Screen";
+import { StyleSheet, View } from "react-native";
+import { useLocalSearchParams, useRouter } from "expo-router";
+import { Page } from "@/components/Page";
 import { Text } from "@/components/Text";
-import { Panel } from "@/components/Panel";
-import { BackButton } from "@/components/ScreenHeader";
-import { EmptyState } from "@/components/SlokaCard";
+import { Button } from "@/components/Button";
+import { MilestoneMark } from "@/components/MilestoneMarks";
+import { Note, Skeleton } from "@/components/ui";
 import { profileApi } from "@/api/endpoints";
 import { useLanguage } from "@/context/LanguageContext";
 import { useTheme } from "@/context/ThemeContext";
-import { spacing } from "@/theme/tokens";
+import { useTr } from "@/hooks/useYou";
+import { monthName } from "@/utils/dates";
+import type { MilestoneMotif } from "@/data/milestones";
 
+/**
+ * A member's page from a shared link (design v3: SanghaStates — a member,
+ * not found). Only a name, handle, short bio and the month someone joined
+ * are ever public. Reporting stays off until the safety spine is in place.
+ */
 type PublicProfile = {
   handle: string;
   display_name: string | null;
   bio: string | null;
+  avatar_key?: string | null;
   created_at?: string;
 };
 
-/**
- * Read-only public profile — name, handle, bio, since-when.
- *
- * Intentionally minimal by design: no activity feed or public counts, matching
- * the app's privacy posture (web `/u/[handle]` parity) and the launch-gated
- * sangha policy. This is complete, not a placeholder.
- */
-export default function PublicProfileScreen() {
-  const { handle: raw } = useLocalSearchParams<{ handle: string }>();
-  const handle = (raw ?? "").toLowerCase();
-  const { colors } = useTheme();
+const MARKS: MilestoneMotif[] = ["lotus", "conch", "wheel", "diya", "veena", "peacock"];
+
+export default function MemberScreen() {
+  const { handle } = useLocalSearchParams<{ handle: string }>();
+  const router = useRouter();
+  const tr = useTr();
   const { lang } = useLanguage();
+  const { colors } = useTheme();
   const [profile, setProfile] = useState<PublicProfile | null>(null);
   const [loading, setLoading] = useState(true);
   const [missing, setMissing] = useState(false);
+  const clean = typeof handle === "string" ? handle.replace(/^@/, "").toLowerCase() : "";
 
   useEffect(() => {
-    if (!handle || !/^[a-z0-9_]{3,24}$/.test(handle)) {
+    if (!clean) {
       setMissing(true);
       setLoading(false);
       return;
     }
     let alive = true;
     setLoading(true);
-    setMissing(false);
     profileApi
-      .byHandle(handle)
-      .then((res) => {
-        if (!alive) return;
-        setProfile(res.profile);
-      })
-      .catch(() => {
-        if (!alive) return;
-        setMissing(true);
-        setProfile(null);
-      })
-      .finally(() => {
-        if (alive) setLoading(false);
-      });
+      .byHandle(clean)
+      .then((res) => alive && setProfile(res.profile))
+      .catch(() => alive && setMissing(true))
+      .finally(() => alive && setLoading(false));
     return () => {
       alive = false;
     };
-  }, [handle]);
+  }, [clean]);
 
   if (loading) {
     return (
-      <Screen>
-        <View style={styles.top}>
-          <BackButton fallback="/account" />
-        </View>
-        <View style={styles.centered}>
-          <ActivityIndicator color={colors.brass} />
-        </View>
-      </Screen>
+      <Page testID="screen-member" fallback="/community">
+        <Skeleton lines={4} style={{ marginTop: 24 }} />
+      </Page>
     );
   }
 
   if (missing || !profile) {
     return (
-      <Screen>
-        <View style={styles.top}>
-          <BackButton fallback="/account" />
-        </View>
-        <EmptyState
-          title={lang === "hi" ? "प्रोफ़ाइल नहीं मिली" : "Profile not found"}
-          body={
-            lang === "hi"
-              ? "यह हैंडल सार्वजनिक नहीं है, या मौजूद नहीं है।"
-              : "This handle isn’t public, or doesn’t exist."
-          }
+      <Page testID="screen-member-missing" fallback="/community">
+        <Text variant="display" accessibilityRole="header" style={{ marginTop: 24 }}>
+          {tr(`No one goes by @${clean}`, `@${clean} नाम से कोई नहीं है`)}
+        </Text>
+        <Text variant="soft" style={{ marginTop: 10 }}>
+          {tr(
+            "Check the spelling. Profiles that were turned off or deleted don’t show.",
+            "वर्तनी जाँचें। बंद या हटाई गई प्रोफ़ाइल नहीं दिखतीं।"
+          )}
+        </Text>
+        <Button
+          variant="secondary"
+          style={{ marginTop: 24 }}
+          label={tr("Back to Sit together", "साथ बैठें पर लौटें")}
+          onPress={() => router.replace("/community")}
         />
-      </Screen>
+      </Page>
     );
   }
 
-  const since = profile.created_at
-    ? new Date(profile.created_at).toLocaleDateString(
-        lang === "hi" ? "hi-IN" : "en-IN",
-        { year: "numeric", month: "long" }
-      )
-    : null;
+  const mark = MARKS.includes(profile.avatar_key as MilestoneMotif) ? (profile.avatar_key as MilestoneMotif) : null;
+  const since = profile.created_at ? monthName(new Date(profile.created_at), lang, true) : "";
+  const name = profile.display_name || `@${profile.handle}`;
 
   return (
-    <Screen testID="screen-public-profile">
-      <View style={styles.top}>
-        <BackButton fallback="/account" />
+    <Page testID="screen-member" fallback="/community">
+      <View style={styles.head}>
+        <View style={[styles.avatar, { backgroundColor: colors.brassTint, borderColor: colors.brassOutline }]}>
+          {mark ? (
+            <MilestoneMark motif={mark} size={40} color={colors.brassSoft} />
+          ) : (
+            <Text variant="display" color={colors.brassSoft}>
+              {name.slice(0, 1).toUpperCase()}
+            </Text>
+          )}
+        </View>
+        <Text variant="display" accessibilityRole="header" style={{ textAlign: "center" }}>
+          {name}
+        </Text>
+        <Text variant="soft">@{profile.handle}</Text>
+        {since ? (
+          <Text variant="muted">{tr(`Practising since ${since}`, `${since} से अभ्यास`)}</Text>
+        ) : null}
       </View>
-      <Text variant="eyebrow" color={colors.brassSoft}>
-        {lang === "hi" ? "साधक" : "Seeker"}
-      </Text>
-      <Text
-        variant="display"
-        accessibilityRole="header"
-        style={{ marginTop: spacing.sm }}
-      >
-        {profile.display_name || `@${profile.handle}`}
-      </Text>
-      <Text variant="muted" color={colors.textMuted} style={{ marginTop: 4 }}>
-        @{profile.handle}
-      </Text>
       {profile.bio ? (
-        <Panel style={{ marginTop: spacing.xl }}>
-          <Text variant="soft" style={styles.bio}>
-            {profile.bio}
-          </Text>
-        </Panel>
-      ) : null}
-      {since ? (
-        <Text
-          variant="muted"
-          color={colors.textMuted}
-          style={{ marginTop: spacing.xl }}
-        >
-          {lang === "hi"
-            ? `${since} से इस क्षेत्र में`
-            : `Walking the field since ${since}`}
+        <Text variant="body" style={{ marginTop: 20, textAlign: "center" }}>
+          {profile.bio}
         </Text>
       ) : null}
-    </Screen>
+      <Note icon="shield" style={{ marginTop: 24 }}>
+        {tr(
+          "Only a name, handle, short bio and the month someone joined are ever public. No activity, counts or followers.",
+          "केवल नाम, हैंडल, छोटा परिचय और जुड़ने का महीना ही कभी सार्वजनिक होता है। कोई गतिविधि, गिनती या फ़ॉलोअर नहीं।"
+        )}
+      </Note>
+    </Page>
   );
 }
 
 const styles = StyleSheet.create({
-  top: {
-    minHeight: 48,
-    justifyContent: "center",
-    marginBottom: spacing.sm,
-  },
-  centered: {
-    flex: 1,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  bio: {
-    lineHeight: 24,
-  },
+  head: { alignItems: "center", gap: 6, marginTop: 24 },
+  avatar: { width: 88, height: 88, borderRadius: 44, borderWidth: 1, alignItems: "center", justifyContent: "center", marginBottom: 8 },
 });

@@ -1,382 +1,175 @@
-import React, { useEffect, useMemo, useState } from "react";
-import { Pressable, ScrollView, StyleSheet, View } from "react-native";
+import React, { useState } from "react";
+import { Pressable, StyleSheet, View } from "react-native";
 import { useRouter } from "expo-router";
-import * as Linking from "expo-linking";
-import { Screen } from "@/components/Screen";
+import { Page } from "@/components/Page";
 import { Text } from "@/components/Text";
+import { Icon } from "@/components/Icon";
 import { Button } from "@/components/Button";
-import { PageHero } from "@/components/PageHero";
-import { Rise } from "@/components/Rise";
-import { siteUrl } from "@/api/client";
-import { meditationApi } from "@/api/endpoints";
-import { useAuth } from "@/context/AuthContext";
-import { useLanguage } from "@/context/LanguageContext";
+import { Note, ProgressBar, Skeleton } from "@/components/ui";
 import { useTheme } from "@/context/ThemeContext";
-import {
-  dailySitsCatalog,
-  isDayUnlocked,
-  sittingProgram,
-  sittingSectionForDay,
-  type MeditationSession,
-} from "@/data/meditation";
-import {
-  GUEST_QUEUE_KEY,
-  useMeditationProgress,
-} from "@/hooks/useMeditationProgress";
-import { images } from "@/theme/assets";
-import { readMeditationStats, type MeditationStats } from "@/storage/meditationStats";
-import { radii, spacing } from "@/theme/tokens";
-import AsyncStorage from "@react-native-async-storage/async-storage";
+import { useMeditationProgress } from "@/hooks/useMeditationProgress";
+import { useNum, useTr } from "@/hooks/useYou";
+import { getSittingDay, isDayUnlocked, sittingProgram, type MeditationSession } from "@/data/meditation";
 
-const SUPPORT_URL = siteUrl("/support");
+/**
+ * Forty-five days of sitting (design v3: Course). One guided sit a day;
+ * finishing a day opens the next. Missing a calendar day never erases a place.
+ */
+const SECTIONS = [
+  { id: "foundation", from: 1, to: 7, en: "Foundation", hi: "नींव", noteEn: "posture, breath, body", noteHi: "आसन, श्वास, शरीर" },
+  { id: "habit", from: 8, to: 21, en: "Habit", hi: "अभ्यास", noteEn: "counting, noting, kindness", noteHi: "गिनती, पहचान, करुणा" },
+  { id: "deepening", from: 22, to: 45, en: "Deepening", hi: "गहराई", noteEn: "longer sits, fewer words", noteHi: "लंबी बैठक, कम शब्द" },
+] as const;
 
-function fill(template: string, vars: Record<string, string | number>) {
-  return Object.entries(vars).reduce(
-    (s, [k, v]) => s.replace(`{${k}}`, String(v)),
-    template
-  );
-}
-
-export default function MeditationHubScreen() {
+export default function CourseScreen() {
   const router = useRouter();
+  const tr = useTr();
+  const num = useNum();
   const { colors } = useTheme();
-  const { t, lang } = useLanguage();
-  const { isSignedIn } = useAuth();
-  const { completedDays, currentDay, streak, reload } = useMeditationProgress();
+  const progress = useMeditationProgress();
+  const total = sittingProgram.days_count;
+  const done = progress.completedDays;
+  const current = Math.min(progress.currentDay || 1, total);
+  const currentSection = SECTIONS.find((s) => current >= s.from && current <= s.to)?.id ?? "foundation";
+  const [open, setOpen] = useState<string | null>(null);
+  const expanded = open ?? currentSection;
+  const session = getSittingDay(current);
+  const allDone = done.length >= total;
 
-  useEffect(() => {
-    if (!isSignedIn) return;
-    void (async () => {
-      const raw = await AsyncStorage.getItem(GUEST_QUEUE_KEY);
-      if (!raw) return;
-      try {
-        const completions = JSON.parse(raw);
-        if (!Array.isArray(completions) || !completions.length) return;
-        await meditationApi.merge(completions);
-        await AsyncStorage.removeItem(GUEST_QUEUE_KEY);
-        reload();
-      } catch {
-        /* keep queue */
-      }
-    })();
-  }, [isSignedIn, reload]);
-
-  const program = sittingProgram;
-  const continueDay = Math.min(program.days_count, Math.max(1, currentDay));
-  const courseOpen =
-    completedDays.length > 0 && completedDays.length < program.days_count;
-  const [tally, setTally] = useState<MeditationStats | null>(null);
-
-  useEffect(() => {
-    void readMeditationStats().then(setTally);
-  }, [completedDays]);
-
-  const sections = useMemo(() => {
-    const groups: Array<{
-      id: "foundation" | "habit" | "deepening";
-      days: MeditationSession[];
-    }> = [];
-    for (const day of program.days) {
-      const sec = sittingSectionForDay(day.day_number);
-      const last = groups[groups.length - 1];
-      if (!last || last.id !== sec.id) {
-        groups.push({ id: sec.id, days: [day] });
-      } else {
-        last.days.push(day);
-      }
-    }
-    return groups;
-  }, [program.days]);
-
-  function sectionLabel(id: "foundation" | "habit" | "deepening") {
-    if (id === "foundation") return t("medSectionFoundation");
-    if (id === "habit") return t("medSectionHabit");
-    return t("medSectionDeepening");
-  }
+  const dayRow = (s: MeditationSession) => {
+    const d = s.day_number;
+    const isDone = done.includes(d);
+    const unlocked = isDone || isDayUnlocked(d, done, total);
+    const isToday = !allDone && d === current;
+    return (
+      <Pressable
+        key={d}
+        testID={`course-day-${d}`}
+        disabled={!unlocked}
+        accessibilityRole="button"
+        accessibilityState={{ disabled: !unlocked }}
+        onPress={() => router.push(`/meditation/${d}`)}
+        style={({ pressed }) => [
+          styles.day,
+          {
+            backgroundColor: isToday ? colors.brassTint : "transparent",
+            borderColor: isToday ? colors.brassOutline : "transparent",
+            opacity: !unlocked ? 0.5 : pressed ? 0.85 : 1,
+          },
+        ]}
+      >
+        <View style={[styles.mark, isDone ? { backgroundColor: colors.brass } : { borderColor: colors.line, borderWidth: 1 }]}>
+          {isDone ? <Icon name="check" size={14} color={colors.onBrass} /> : <Text variant="muted">{num(d)}</Text>}
+        </View>
+        <Text variant="body" style={{ flex: 1 }} numberOfLines={2}>
+          {tr(s.title_en, s.title_hi)}
+        </Text>
+        <Text variant="muted" color={isToday ? colors.brassSoft : colors.textMuted}>
+          {isToday ? tr("Today", "आज") : tr(`${s.duration_minutes} min`, `${num(s.duration_minutes)} मि`)}
+        </Text>
+      </Pressable>
+    );
+  };
 
   return (
-    <Screen atmosphere="soft" padded={false} edges={["left", "right"]} testID="screen-meditation">
-      <ScrollView
-        contentContainerStyle={styles.content}
-        showsVerticalScrollIndicator={false}
-      >
-        <Rise>
-          <PageHero
-            fullBleed
-            backFallback="/(tabs)/home"
-            image={images.krishnaGlade}
-            eyebrow={t("medEyebrow")}
-            title={t("medInnerTemple")}
-            intro={lang === "hi" ? program.intro_hi : program.intro_en}
-            meta={
-              <View>
-                {tally ? (
-                  <Text variant="muted" color={colors.onMediaMuted}>
-                    {t("medTodayLine")
-                      .replace("{min}", String(tally.dayMinutes))
-                      .replace("{sits}", String(tally.daySits))
-                      .replace("{life}", String(tally.lifetimeMinutes))}
-                  </Text>
-                ) : null}
-                <Text variant="muted" color={colors.onMediaMuted}>
-                  {fill(t("medProgress"), {
-                    done: completedDays.length,
-                    total: program.days_count,
-                  })}
-                  {courseOpen
-                    ? ` · ${fill(t("medDayLabel"), { n: continueDay })}`
-                    : ""}
-                </Text>
-                <View style={[styles.pathTrack, { backgroundColor: "rgba(255,255,255,0.15)" }]}>
-                  <View
-                    style={[
-                      styles.pathFill,
-                      {
-                        width: `${Math.min(
-                          100,
-                          (completedDays.length / program.days_count) * 100
-                        )}%`,
-                        backgroundColor: colors.brass,
-                      },
-                    ]}
-                  />
-                </View>
-              </View>
+    <Page
+      testID="screen-meditation"
+      title={tr("Course", "पाठ्यक्रम")}
+      fallback="/(tabs)/practise"
+      footer={
+        session ? (
+          <Button
+            testID="course-begin"
+            label={
+              allDone
+                ? tr("Sit any day again", "कोई भी दिन फिर बैठें")
+                : tr(`Begin Day ${current} · ${session.duration_minutes} min`, `दिन ${num(current)} शुरू करें · ${num(session.duration_minutes)} मि`)
             }
-            actions={
-              <>
-                <Button
-                  label={
-                    courseOpen
-                      ? fill(t("medContinue"), { n: continueDay })
-                      : t("medDailySit")
-                  }
-                  onPress={() =>
-                    router.push(
-                      courseOpen
-                        ? `/meditation/${continueDay}`
-                        : "/meditation/daily/daily-breath-5"
-                    )
-                  }
-                />
-                <View style={{ height: spacing.sm }} />
-                <Button
-                  label={t("medSilentTimer")}
-                  variant="ghost"
-                  onPress={() => router.push("/meditation/silent")}
-                />
-                <View style={{ height: spacing.sm }} />
-                <Button
-                  label={t("medSleepTonight")}
-                  variant="ghost"
-                  onPress={() => router.push("/meditation/library")}
-                />
-              </>
-            }
+            onPress={() => router.push(`/meditation/${allDone ? 1 : current}`)}
           />
-
-          <View style={styles.sectionHeader}>
-            <Text variant="eyebrow" color={colors.brassSoft}>
-              {t("medQuickTitle")}
-            </Text>
-            <Text variant="muted" color={colors.brassSoft}>
-              {streak > 0 ? fill(t("medStreak"), { n: streak }) : t("medStreakNone")}
-            </Text>
+        ) : undefined
+      }
+    >
+      <Text variant="display" accessibilityRole="header" style={{ marginTop: 12 }}>
+        {tr("Forty-five days of sitting", "बैठने के पैंतालीस दिन")}
+      </Text>
+      <Text variant="soft" style={{ marginTop: 10 }}>
+        {tr(
+          "One guided sit a day. Finish a day to open the next. Missing a calendar day never erases your place.",
+          "रोज़ एक निर्देशित बैठक। एक दिन पूरा करें, अगला खुलेगा। कोई दिन छूट जाए तो भी आपकी जगह नहीं मिटती।"
+        )}
+      </Text>
+      {progress.loading ? (
+        <Skeleton lines={4} style={{ marginTop: 20 }} />
+      ) : (
+        <>
+          <View style={{ marginTop: 18 }}>
+            <Text variant="label">{tr(`${done.length} of ${total} complete`, `${num(total)} में से ${num(done.length)} पूर्ण`)}</Text>
+            <ProgressBar value={done.length / total} style={{ marginTop: 8 }} />
           </View>
-          <View style={styles.quickRow}>
-            {dailySitsCatalog.sessions.map((session) => {
-              const sessionTitle =
-                lang === "hi" ? session.title_hi : session.title_en;
+          <View style={{ marginTop: 18, gap: 10 }}>
+            {SECTIONS.map((sec) => {
+              const days = sittingProgram.days.filter((d) => d.day_number >= sec.from && d.day_number <= sec.to);
+              const count = days.filter((d) => done.includes(d.day_number)).length;
+              const complete = count === days.length && days.length > 0;
+              const locked = !days.some((d) => done.includes(d.day_number) || isDayUnlocked(d.day_number, done, total));
+              const isOpen = expanded === sec.id && !locked;
+              const status = complete
+                ? tr("Complete", "पूर्ण")
+                : locked
+                  ? tr(`Opens after day ${sec.from - 1}`, `दिन ${num(sec.from - 1)} के बाद खुलेगा`)
+                  : tr(`${count} of ${days.length}`, `${num(days.length)} में से ${num(count)}`);
               return (
-                <Pressable
-                  key={session.id}
-                  accessibilityRole="button"
-                  accessibilityLabel={fill(t("medOpenSession"), {
-                    title: sessionTitle,
-                    minutes: session.duration_minutes,
-                  })}
-                  onPress={() =>
-                    router.push(`/meditation/daily/${session.id}`)
-                  }
-                  style={[
-                    styles.quickTile,
-                    {
-                      borderColor: colors.line,
-                      backgroundColor: colors.field,
-                    },
-                  ]}
-                >
-                  <Text variant="title" color={colors.brassSoft}>
-                    {session.duration_minutes}
-                  </Text>
-                  <Text variant="eyebrow">{t("sadhanaMin")}</Text>
-                  <Text variant="muted" style={styles.quickTitle}>
-                    {sessionTitle}
-                  </Text>
-                </Pressable>
-              );
-            })}
-          </View>
-
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={t("pranaHubTitle")}
-            onPress={() => router.push("/pranayama")}
-            style={[
-              styles.breatheRow,
-              { borderColor: colors.line, backgroundColor: colors.panel },
-            ]}
-          >
-            <View style={{ flex: 1 }}>
-              <Text variant="title" color={colors.brassSoft} style={styles.sessionTitle}>
-                {t("pranaHubTitle")}
-              </Text>
-              <Text variant="muted">{t("pranaHubBody")}</Text>
-            </View>
-            <Text color={colors.brassSoft}>→</Text>
-          </Pressable>
-        </Rise>
-
-        {sections.map((section) => (
-          <View key={section.id} style={styles.programSection}>
-            <Text variant="eyebrow" color={colors.brassSoft}>
-              {sectionLabel(section.id)}
-            </Text>
-            {section.days.map((day) => {
-              const done = completedDays.includes(day.day_number);
-              const unlocked = isDayUnlocked(
-                day.day_number,
-                completedDays,
-                program.days_count
-              );
-              const title = lang === "hi" ? day.title_hi : day.title_en;
-              return (
-                <Rise key={day.id}>
+                <View key={sec.id} style={[styles.section, { borderColor: isOpen ? colors.brassOutline : colors.line, backgroundColor: colors.surface }]}>
                   <Pressable
                     accessibilityRole="button"
-                    accessibilityLabel={fill(t("medDayA11y"), {
-                      n: day.day_number,
-                      title,
-                      minutes: day.duration_minutes,
-                    }) + `, ${
-                      done
-                        ? t("medDayComplete")
-                        : unlocked
-                          ? t("medDayAvailable")
-                          : t("medDayLocked")
-                    }`}
-                    accessibilityState={{ disabled: !unlocked }}
-                    disabled={!unlocked}
-                    onPress={() =>
-                      router.push(`/meditation/${day.day_number}`)
-                    }
+                    accessibilityState={{ expanded: isOpen, disabled: locked }}
+                    disabled={locked}
+                    onPress={() => setOpen(isOpen ? "none" : sec.id)}
+                    style={styles.sectionHead}
                   >
-                    <View
-                      style={[
-                        styles.sessionRow,
-                        { borderColor: colors.line, backgroundColor: colors.panel },
-                        { opacity: unlocked ? 1 : 0.5 },
-                      ]}
-                    >
-                      <View style={[styles.dayMark, { borderColor: colors.line }]}>
-                        <Text variant="title" color={done ? colors.brassSoft : colors.text}>
-                          {day.day_number}
-                        </Text>
-                      </View>
-                      <View style={styles.sessionCopy}>
-                        <Text variant="title" style={styles.sessionTitle}>{title}</Text>
-                        <Text variant="muted">
-                          {day.duration_minutes} {t("sadhanaMin")} ·{" "}
-                        {done
-                          ? t("medDayComplete")
-                          : unlocked
-                            ? t("medDayAvailable")
-                            : t("medDayLocked")}
-                        </Text>
-                      </View>
-                      <Text color={colors.brassSoft}>→</Text>
+                    <View style={{ flex: 1 }}>
+                      <Text variant="body">{tr(sec.en, sec.hi)}</Text>
+                      <Text variant="muted">
+                        {tr(`Days ${sec.from}–${sec.to} · ${sec.noteEn}`, `दिन ${num(sec.from)}–${num(sec.to)} · ${sec.noteHi}`)}
+                      </Text>
                     </View>
+                    <Text variant="muted" color={complete ? colors.brassSoft : colors.textMuted}>
+                      {status}
+                    </Text>
+                    {locked ? <Icon name="lock" size={16} color={colors.textMuted} /> : (
+                      <Icon name={isOpen ? "chevronUp" : "chevronDown"} size={18} color={colors.textMuted} />
+                    )}
                   </Pressable>
-                </Rise>
+                  {isOpen ? <View style={{ paddingBottom: 8 }}>{days.map(dayRow)}</View> : null}
+                </View>
               );
             })}
           </View>
-        ))}
-
-        <Pressable
-          accessibilityRole="link"
-          accessibilityLabel={t("medBridgePaths")}
-          onPress={() => router.push("/paths")}
-          style={styles.footerLink}
-        >
-          <Text color={colors.brassSoft}>{t("medBridgePaths")} →</Text>
-        </Pressable>
-        <Pressable
-          accessibilityRole="link"
-          accessibilityLabel={t("medBridgeSupport")}
-          onPress={() => void Linking.openURL(SUPPORT_URL)}
-          style={styles.supportLink}
-        >
-          <Text color={colors.brassSoft}>{t("medBridgeSupport")} →</Text>
-        </Pressable>
-      </ScrollView>
-    </Screen>
+          <Note center style={{ marginTop: 18 }}>
+            {tr(
+              "Days open one by one, as you finish the one before.",
+              "दिन एक-एक करके खुलते हैं, पिछला पूरा होने पर।"
+            )}
+          </Note>
+        </>
+      )}
+    </Page>
   );
 }
 
 const styles = StyleSheet.create({
-  content: { paddingTop: 0, paddingHorizontal: spacing.md, paddingBottom: spacing.xxl },
-  pathTrack: {
-    height: 4,
-    borderRadius: 2,
-    marginTop: spacing.sm,
-    overflow: "hidden",
-  },
-  pathFill: { height: 4, borderRadius: 2 },
-  sectionHeader: {
+  section: { borderWidth: 1, borderRadius: 20, overflow: "hidden" },
+  sectionHead: { flexDirection: "row", alignItems: "center", gap: 10, padding: 16, minHeight: 64 },
+  day: {
     flexDirection: "row",
     alignItems: "center",
-    justifyContent: "space-between",
-    marginTop: spacing.xl,
-    marginBottom: spacing.md,
+    gap: 12,
+    minHeight: 52,
+    marginHorizontal: 8,
+    paddingHorizontal: 10,
+    borderRadius: 14,
+    borderWidth: 1,
   },
-  quickRow: { flexDirection: "row", gap: spacing.sm },
-  quickTile: {
-    flex: 1,
-    minHeight: 132,
-    borderWidth: StyleSheet.hairlineWidth * 2,
-    borderRadius: radii.sm,
-    alignItems: "center",
-    justifyContent: "center",
-    padding: spacing.sm,
-  },
-  quickTitle: { marginTop: spacing.xs, textAlign: "center" },
-  breatheRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    marginTop: spacing.md,
-    borderWidth: StyleSheet.hairlineWidth * 2,
-    borderRadius: radii.md,
-    padding: spacing.md,
-  },
-  programSection: { marginTop: spacing.xl, gap: spacing.sm },
-  sessionRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    borderWidth: StyleSheet.hairlineWidth * 2,
-    borderRadius: radii.md,
-    padding: spacing.md,
-  },
-  dayMark: {
-    width: 48,
-    height: 48,
-    borderRadius: 24,
-    borderWidth: StyleSheet.hairlineWidth * 2,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  sessionCopy: { flex: 1, marginHorizontal: spacing.md },
-  sessionTitle: { fontSize: 18, lineHeight: 23, marginBottom: spacing.xs },
-  footerLink: { marginTop: spacing.xl },
-  supportLink: { marginTop: spacing.md },
+  mark: { width: 28, height: 28, borderRadius: 14, alignItems: "center", justifyContent: "center" },
 });

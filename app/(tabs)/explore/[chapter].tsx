@@ -1,108 +1,74 @@
-import React, { useEffect, useMemo, useRef, useState } from "react";
-import {
-  ActivityIndicator,
-  Pressable,
-  ScrollView,
-  SectionList,
-  StyleSheet,
-  View,
-} from "react-native";
-import { useLocalSearchParams, useRouter } from "expo-router";
-import { Button } from "@/components/Button";
-import { ChapterListenPlayer } from "@/components/ChapterListenPlayer";
-import { Screen } from "@/components/Screen";
+import React, { useEffect, useMemo, useState } from "react";
+import { ActivityIndicator, Pressable, StyleSheet, View } from "react-native";
+import { useLocalSearchParams, useRouter, type Href } from "expo-router";
+import { Page } from "@/components/Page";
 import { Text } from "@/components/Text";
-import { Panel } from "@/components/Panel";
-import { SlokaCard, EmptyState } from "@/components/SlokaCard";
-import { ScreenHeader } from "@/components/ScreenHeader";
-import { contentApi, progressApi } from "@/api/endpoints";
+import { Button } from "@/components/Button";
+import { Icon } from "@/components/Icon";
+import { ChapterListenPlayer } from "@/components/ChapterListenPlayer";
+import { Sheet } from "@/components/Sheet";
 import {
-  chapterMoral,
-  chapterSubtitle,
-  chapterSummary,
-  chapterTags,
-  chapterTitle,
-  getChapterMeta,
-} from "@/data/chapters";
-import {
-  formatUnitRange,
-  getUnitsForChapter,
-  type PassageUnit,
-} from "@/data/passages";
+  Card,
+  Chip,
+  ChipWrap,
+  EmptyState,
+  ErrorState,
+  Group,
+  IconButton,
+  ProgressBar,
+  SectionHeading,
+  TextLink,
+} from "@/components/ui";
+import { contentApi, userApi } from "@/api/endpoints";
+import { chapterMoral, chapterSummary, getChapterMeta } from "@/data/chapters";
+import { plainWordsFor } from "@/data/plainWords";
 import { useAuth } from "@/context/AuthContext";
 import { useLanguage } from "@/context/LanguageContext";
 import { useTheme } from "@/context/ThemeContext";
-import { useFocusRefresh } from "@/hooks/useFocusRefresh";
-import { getGuestProgress } from "@/storage/local";
-import { radii, spacing } from "@/theme/tokens";
+import { useReadingProgress } from "@/hooks/useReadingProgress";
+import { useNum, useTr } from "@/hooks/useYou";
+import { firstPada, verseGloss } from "@/utils/verseDisplay";
 import type { Sloka } from "@/types";
 
+type Filter = "all" | "unread" | "saved";
+
+/**
+ * A chapter (design v3, board Chapter): its name and Sanskrit name, how much
+ * is read, the summary with the heart of it, then every verse with a read
+ * mark, filters for unread and saved, and "Continue at …" docked at the foot.
+ */
 export default function ChapterScreen() {
   const { chapter } = useLocalSearchParams<{ chapter: string }>();
   const router = useRouter();
   const chapterNum = Number(chapter);
   const meta = getChapterMeta(chapterNum);
-  const { lang, t } = useLanguage();
   const { colors } = useTheme();
-  const { isSignedIn } = useAuth();
+  const { lang } = useLanguage();
+  const tr = useTr();
+  const n = useNum();
+  const { isSignedIn, isAnonymous } = useAuth();
+  const progress = useReadingProgress();
   const [slokas, setSlokas] = useState<Sloka[]>([]);
-  const [completed, setCompleted] = useState<number[]>([]);
-  const [cursorVerse, setCursorVerse] = useState<number | null>(null);
-  const [continueSlokaId, setContinueSlokaId] = useState<number | null>(null);
+  const [saved, setSaved] = useState<Set<number>>(new Set());
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-  const [reloadKey, setReloadKey] = useState(0);
-  const listRef = useRef<SectionList<Sloka> | null>(null);
-
-  const title = chapterTitle(meta, lang, `${t("chapter")} ${chapterNum}`);
-  const subtitle = chapterSubtitle(meta, lang);
-  const summary = chapterSummary(meta, lang);
-  const summaryParts = useMemo(
-    () =>
-      summary
-        ? summary.split(/\n\n+/).map((p) => p.trim()).filter(Boolean)
-        : [],
-    [summary]
-  );
-  const tags = useMemo(() => chapterTags(meta, lang), [meta, lang]);
-  const moral = chapterMoral(meta, lang);
-  const completedSet = useMemo(() => new Set(completed), [completed]);
-  const verseNumbers = useMemo(
-    () => slokas.map((s) => s.verse_number),
-    [slokas]
-  );
-  const continueSloka =
-    cursorVerse != null
-      ? slokas.find((sloka) => sloka.verse_number === cursorVerse) ?? null
-      : null;
-  const showJump = slokas.length >= 24;
-
-  const sections = useMemo(() => {
-    const units = getUnitsForChapter(chapterNum);
-    if (!units.length) {
-      return [{ title: null as PassageUnit | null, data: slokas }];
-    }
-    return units
-      .map((unit) => ({
-        title: unit,
-        data: slokas.filter(
-          (s) => s.verse_number >= unit.from && s.verse_number <= unit.to
-        ),
-      }))
-      .filter((s) => s.data.length > 0);
-  }, [chapterNum, slokas]);
+  const [failed, setFailed] = useState(false);
+  const [reload, setReload] = useState(0);
+  const [filter, setFilter] = useState<Filter>("all");
+  const [fullSummary, setFullSummary] = useState(false);
+  const [jumpOpen, setJumpOpen] = useState(false);
+  const L = lang === "hi" ? "hi" : "en";
 
   useEffect(() => {
     let alive = true;
     setLoading(true);
-    setError(null);
+    setFailed(false);
     contentApi
       .slokas({ chapter: chapterNum, limit: 100 })
       .then((res) => {
-        if (alive) setSlokas(res.slokas ?? []);
+        if (alive) setSlokas((res.slokas ?? []).slice().sort((a, b) => a.verse_number - b.verse_number));
       })
-      .catch((e) => {
-        if (alive) setError(e.message ?? "Failed to load");
+      .catch(() => {
+        if (alive) setFailed(true);
       })
       .finally(() => {
         if (alive) setLoading(false);
@@ -110,298 +76,255 @@ export default function ChapterScreen() {
     return () => {
       alive = false;
     };
-  }, [chapterNum, reloadKey]);
+  }, [chapterNum, reload]);
 
-  useFocusRefresh(
-    "progress",
-    async (isActive) => {
-      try {
-        const data = isSignedIn ? await progressApi.get() : await getGuestProgress();
-        if (!isActive()) return;
-        setCompleted(data.completed ?? []);
-        setContinueSlokaId(data.continueSlokaId ?? null);
-        setCursorVerse(
-          data.cursor?.chapter === chapterNum ? data.cursor.verse ?? null : null
-        );
-      } catch (e) {
-        throw e;
-      }
-    },
-    { resetKey: `${chapterNum}:${isSignedIn}` }
-  );
-
-  // Prefer server continue target when that verse is in this chapter.
   useEffect(() => {
-    if (continueSlokaId == null || slokas.length === 0) return;
-    const cont = slokas.find((s) => s.id === continueSlokaId);
-    if (cont) setCursorVerse(cont.verse_number);
-  }, [continueSlokaId, slokas]);
-
-  const jumpToVerse = (verse: number) => {
-    let sectionIndex = -1;
-    let itemIndex = -1;
-    for (let s = 0; s < sections.length; s++) {
-      const i = sections[s].data.findIndex((sloka) => sloka.verse_number === verse);
-      if (i >= 0) {
-        sectionIndex = s;
-        itemIndex = i;
-        break;
-      }
+    if (!isSignedIn || isAnonymous) {
+      setSaved(new Set());
+      return;
     }
-    if (sectionIndex < 0 || itemIndex < 0) return;
-    listRef.current?.scrollToLocation({
-      sectionIndex,
-      itemIndex,
-      viewOffset: 12,
-      animated: true,
-    });
-  };
+    let alive = true;
+    userApi
+      .favorites()
+      .then((r) => {
+        if (alive) setSaved(new Set((r.slokas ?? []).map((s) => s.id)));
+      })
+      .catch(() => undefined);
+    return () => {
+      alive = false;
+    };
+  }, [isSignedIn, isAnonymous]);
 
-  const listHeader = (
-    <>
-      {tags.length ? (
-        <View
-          style={{
-            flexDirection: "row",
-            flexWrap: "wrap",
-            gap: spacing.xs,
-            marginBottom: spacing.sm,
-          }}
-        >
-          {tags.map((tag) => (
-            <View
-              key={tag}
-              style={{
-                borderWidth: StyleSheet.hairlineWidth * 2,
-                borderColor: colors.line,
-                paddingHorizontal: spacing.sm,
-                paddingVertical: 4,
-                borderRadius: radii.sm,
-              }}
-            >
-              <Text
-                variant="muted"
-                color={colors.brassSoft}
-                style={{ fontSize: 11 }}
-              >
-                {tag}
-              </Text>
-            </View>
-          ))}
-        </View>
-      ) : null}
-      {summaryParts.map((part) => (
-        <Text
-          key={part.slice(0, 40)}
-          variant="soft"
-          style={{ marginBottom: spacing.sm }}
-        >
-          {part}
-        </Text>
-      ))}
-      {moral ? (
-        <Panel style={{ marginBottom: spacing.sm }}>
-          <Text variant="eyebrow" color={colors.brassSoft}>
-            {t("chapterMoral")}
-          </Text>
-          <Text variant="soft" style={{ marginTop: spacing.xs }}>
-            {moral}
-          </Text>
-        </Panel>
-      ) : null}
-      {verseNumbers.length > 0 ? (
-        <ChapterListenPlayer
-          chapter={chapterNum}
-          verseNumbers={verseNumbers}
-          onVerseChange={jumpToVerse}
-        />
-      ) : null}
-      <View
-        style={{
-          flexDirection: "row",
-          flexWrap: "wrap",
-          gap: spacing.sm,
-          marginBottom: spacing.sm,
-        }}
-      >
-        <Panel
-          style={{
-            flex: 1,
-            minWidth: 140,
-            paddingVertical: spacing.sm,
-            paddingHorizontal: spacing.md,
-          }}
-        >
-          <Text variant="eyebrow" color={colors.brassSoft}>
-            {t("readingProgress")}
-          </Text>
-          <Text variant="title" style={{ marginTop: 6, fontSize: 18 }}>
-            {completed.filter((id) => slokas.some((sloka) => sloka.id === id))
-              .length}
-            /{slokas.length}
-          </Text>
-          <Text variant="muted" style={{ marginTop: 2 }}>
-            {t("progressComplete")}
-          </Text>
-        </Panel>
-        {continueSloka ? (
-          <View style={{ flex: 1, minWidth: 180, justifyContent: "center" }}>
-            <Button
-              label={`${t("continueReading")} · ${continueSloka.chapter}.${continueSloka.verse_number}`}
-              onPress={() => router.push(`/sloka/${continueSloka.id}`)}
-            />
-          </View>
-        ) : null}
-      </View>
-      {showJump ? (
-        <View style={{ marginBottom: spacing.md }}>
-          <Text variant="eyebrow" color={colors.brassSoft}>
-            {t("jumpToVerse")}
-          </Text>
-          <ScrollView
-            horizontal
-            nestedScrollEnabled
-            showsHorizontalScrollIndicator={false}
-            contentContainerStyle={{
-              gap: spacing.xs,
-              paddingTop: spacing.xs,
-            }}
-          >
-            {slokas.map((sloka) => {
-              const done = completedSet.has(sloka.id);
-              return (
-                <Pressable
-                  key={sloka.id}
-                  onPress={() => jumpToVerse(sloka.verse_number)}
-                  style={({ pressed }) => ({
-                    minWidth: 38,
-                    minHeight: 38,
-                    alignItems: "center",
-                    justifyContent: "center",
-                    borderRadius: radii.md,
-                    borderWidth: 1.5,
-                    borderColor: done ? colors.brass : "rgba(201,162,39,0.4)",
-                    backgroundColor: pressed
-                      ? colors.surfaceHover
-                      : done
-                        ? "rgba(201,162,39,0.16)"
-                        : colors.surfaceHover,
-                    paddingHorizontal: spacing.sm,
-                  })}
-                >
-                  <Text
-                    style={{
-                      color: done ? colors.brassSoft : colors.text,
-                      fontFamily: "Sora_600SemiBold",
-                      fontSize: 12,
-                    }}
-                  >
-                    {sloka.verse_number}
-                  </Text>
-                </Pressable>
-              );
-            })}
-          </ScrollView>
-        </View>
-      ) : null}
-    </>
+  const done = useMemo(() => new Set(progress.completed), [progress.completed]);
+  const readHere = slokas.filter((s) => done.has(s.id)).length;
+  const total = meta?.verses_count ?? slokas.length;
+  const cursorVerse =
+    progress.cursor?.chapter === chapterNum
+      ? progress.cursor.verse
+      : slokas.find((s) => s.id === progress.continueSlokaId)?.verse_number ?? null;
+  const next = cursorVerse != null ? slokas.find((s) => s.verse_number === cursorVerse) : slokas.find((s) => !done.has(s.id));
+  const summary = chapterSummary(meta, L);
+  const paragraphs = summary.split(/\n\n+/).map((p) => p.trim()).filter(Boolean);
+  const moral = chapterMoral(meta, L);
+  const name = meta ? (L === "hi" ? meta.name_hi || meta.name : meta.name) : "";
+  const listed = slokas.filter((s) =>
+    filter === "unread" ? !done.has(s.id) : filter === "saved" ? saved.has(s.id) : true
   );
+
+  const footer =
+    next && !loading ? (
+      <Button
+        testID="chapter-continue"
+        label={
+          readHere === 0 && next.verse_number === 1
+            ? tr(`Begin at ${chapterNum}.1`, `${n(`${chapterNum}.1`)} से शुरू करें`)
+            : tr(`Continue at ${chapterNum}.${next.verse_number}`, `${n(`${chapterNum}.${next.verse_number}`)} से आगे पढ़ें`)
+        }
+        onPress={() => router.push(`/sloka/${next.id}`)}
+      />
+    ) : undefined;
 
   return (
-    <Screen testID="screen-chapter">
-      <ScreenHeader
-        showBack
-        backFallback="/(tabs)/explore"
-        title={title}
-        subtitle={subtitle || `${t("chapter")} ${chapterNum}`}
+    <Page
+      testID="screen-chapter"
+      title={tr(`Chapter ${n(chapterNum)}`, `अध्याय ${n(chapterNum)}`)}
+      fallback={"/(tabs)/explore" as Href}
+      actions={
+        <IconButton icon="search" label={tr("Search this chapter", "इस अध्याय में खोजें")} onPress={() => router.push("/search")} />
+      }
+      footer={footer}
+    >
+      <Text variant="display" accessibilityRole="header" style={{ marginTop: 20 }}>
+        {name}
+      </Text>
+      {meta?.name_sanskrit ? (
+        <Text style={{ marginTop: 6, fontFamily: "NotoSerifDevanagari_500Medium", fontSize: 20, lineHeight: 34, color: colors.brassSoft }}>
+          {meta.name_sanskrit}
+        </Text>
+      ) : null}
+      <View style={styles.progressRow}>
+        <ProgressBar value={total ? readHere / total : 0} style={{ flex: 1 }} />
+        <Text variant="muted">{tr(`${n(readHere)} of ${n(total)} read`, `${n(total)} में से ${n(readHere)} पढ़े`)}</Text>
+      </View>
+
+      {paragraphs.length ? (
+        <>
+          {(fullSummary ? paragraphs : paragraphs.slice(0, 1)).map((p) => (
+            <Text key={p.slice(0, 32)} variant="body" color={colors.textSoft} style={{ marginTop: 20 }}>
+              {p}
+            </Text>
+          ))}
+          {paragraphs.length > 1 ? (
+            <TextLink
+              label={fullSummary ? tr("Show less", "कम दिखाएँ") : tr("Read the full summary", "पूरा सार पढ़ें")}
+              onPress={() => setFullSummary((v) => !v)}
+            />
+          ) : null}
+        </>
+      ) : null}
+
+      {moral ? (
+        <Card style={{ marginTop: 20 }}>
+          <Text variant="label" color={colors.brassSoft}>
+            {tr("The heart of it", "इसका सार")}
+          </Text>
+          <Text variant="section" style={{ marginTop: 6 }}>
+            {moral}
+          </Text>
+        </Card>
+      ) : null}
+
+      {slokas.length ? (
+        <View style={{ marginTop: 20 }}>
+          <ChapterListenPlayer chapter={chapterNum} verseNumbers={slokas.map((s) => s.verse_number)} />
+        </View>
+      ) : null}
+
+      <SectionHeading
+        title={tr("Verses", "श्लोक")}
+        action={slokas.length ? tr("Jump to a verse", "श्लोक पर जाएँ") : undefined}
+        onAction={() => setJumpOpen(true)}
       />
+      <ChipWrap>
+        {(
+          [
+            ["all", tr("All", "सभी")],
+            ["unread", tr("Unread", "अपठित")],
+            ...(isSignedIn && !isAnonymous ? [["saved", tr("Saved", "सहेजे")]] : []),
+          ] as [Filter, string][]
+        ).map(([key, label]) => (
+          <Chip key={key} size="small" label={label} selected={filter === key} onPress={() => setFilter(key)} />
+        ))}
+      </ChipWrap>
 
       {loading ? (
-        <View style={{ flex: 1, justifyContent: "center" }}>
+        <View style={{ paddingVertical: 40 }}>
           <ActivityIndicator color={colors.brass} />
         </View>
-      ) : error ? (
-        <EmptyState
-          title={t("couldntLoad")}
-          body={error}
-          actionLabel={t("retry")}
-          onAction={() => {
-            setError(null);
-            setLoading(true);
-            setReloadKey((k) => k + 1);
-          }}
-        />
-      ) : (
-        <SectionList
-          ref={listRef}
-          sections={sections}
-          keyExtractor={(sloka) => String(sloka.id)}
-          initialNumToRender={10}
-          stickySectionHeadersEnabled={false}
-          renderSectionHeader={({ section }) => {
-            const unit = section.title;
-            if (!unit) return null;
-            const first = section.data[0];
-            return (
-              <View style={{ marginTop: spacing.md, marginBottom: spacing.sm }}>
-                <View
-                  style={{
-                    flexDirection: "row",
-                    flexWrap: "wrap",
-                    alignItems: "center",
-                    gap: spacing.xs,
-                  }}
-                >
-                  <Text variant="title" color={colors.text} style={{ fontSize: 18 }}>
-                    {lang === "hi" ? unit.titleHi : unit.titleEn}
-                  </Text>
-                  <Text
-                    variant="muted"
-                    color={colors.brassSoft}
-                    style={{ fontSize: 11 }}
-                  >
-                    {unit.mode === "scene"
-                      ? t("unitBadgeScene")
-                      : t("unitBadgeTeaching")}{" "}
-                    · {formatUnitRange(unit)}
-                  </Text>
-                </View>
-                <Text variant="muted" style={{ marginTop: spacing.xs }}>
-                  {lang === "hi" ? unit.themeHi : unit.themeEn}
-                </Text>
-                {first ? (
-                  <Pressable
-                    onPress={() => router.push(`/sloka/${first.id}`)}
-                    style={{ marginTop: spacing.sm }}
-                  >
-                    <Text color={colors.brassSoft}>
-                      {t("readUnitReflection")} →
-                    </Text>
-                  </Pressable>
-                ) : null}
-              </View>
-            );
-          }}
-          renderItem={({ item }) => (
-            <SlokaCard
-              sloka={item}
-              lang={lang}
-              completed={completedSet.has(item.id)}
-            />
+      ) : failed ? (
+        <ErrorState
+          title={tr("Couldn’t load this", "यह लोड नहीं हो सका")}
+          body={tr(
+            "Something went quiet on our side. Your saved things are safe; trying again is usually enough.",
+            "हमारी ओर कुछ रुक गया। आपकी सहेजी चीज़ें सुरक्षित हैं; प्रायः फिर कोशिश करना पर्याप्त है।"
           )}
-          ListHeaderComponent={listHeader}
-          ListEmptyComponent={
-            <EmptyState
-              title={t("noVerses")}
-              body={t("noVersesBody")}
+          retryLabel={tr("Try again", "फिर कोशिश करें")}
+          onRetry={() => setReload((k) => k + 1)}
+        />
+      ) : listed.length ? (
+        <Group style={{ marginTop: 12 }}>
+          {listed.map((s) => (
+            <VerseLine
+              key={s.id}
+              sloka={s}
+              read={done.has(s.id)}
+              isNext={next?.id === s.id}
+              gloss={verseGloss(s, L, plainWordsFor(s.chapter, s.verse_number, L))}
+              onPress={() => router.push(`/sloka/${s.id}`)}
             />
+          ))}
+        </Group>
+      ) : (
+        <EmptyState
+          icon={filter === "saved" ? "bookmark" : "check"}
+          title={filter === "saved" ? tr("Nothing saved here yet", "यहाँ अभी कुछ सहेजा नहीं") : tr("Every verse is read", "हर श्लोक पढ़ लिया")}
+          body={
+            filter === "saved"
+              ? tr("Tap the bookmark on any verse to keep it.", "किसी भी श्लोक पर बुकमार्क दबाएँ।")
+              : tr("Read any verse again whenever you like.", "जब चाहें कोई भी श्लोक फिर से पढ़ें।")
           }
-          style={{ flex: 1 }}
-          contentContainerStyle={{ paddingBottom: 120 }}
-          showsVerticalScrollIndicator={false}
-          nestedScrollEnabled
         />
       )}
-    </Screen>
+
+      <Sheet visible={jumpOpen} onClose={() => setJumpOpen(false)} title={tr("Jump to a verse", "श्लोक पर जाएँ")}>
+        <View style={styles.jumpGrid}>
+          {slokas.map((s) => {
+            const read = done.has(s.id);
+            return (
+              <Pressable
+                key={s.id}
+                accessibilityRole="button"
+                accessibilityLabel={tr(`Verse ${chapterNum}.${s.verse_number}`, `श्लोक ${chapterNum}.${s.verse_number}`)}
+                onPress={() => {
+                  setJumpOpen(false);
+                  router.push(`/sloka/${s.id}`);
+                }}
+                style={({ pressed }) => [
+                  styles.jumpCell,
+                  {
+                    borderColor: read ? colors.brassOutline : colors.line,
+                    backgroundColor: pressed ? colors.surfaceHover : read ? colors.brassTint : colors.field,
+                  },
+                ]}
+              >
+                <Text variant="label" color={read ? colors.brassSoft : colors.text}>
+                  {n(s.verse_number)}
+                </Text>
+              </Pressable>
+            );
+          })}
+        </View>
+      </Sheet>
+    </Page>
   );
 }
+
+function VerseLine({
+  sloka,
+  read,
+  isNext,
+  gloss,
+  onPress,
+}: {
+  sloka: Sloka;
+  read: boolean;
+  isNext: boolean;
+  gloss: string;
+  onPress: () => void;
+}) {
+  const { colors } = useTheme();
+  const tr = useTr();
+  const n = useNum();
+  return (
+    <Pressable
+      testID={`chapter-verse-${sloka.verse_number}`}
+      accessibilityRole="button"
+      accessibilityLabel={`${sloka.chapter}.${sloka.verse_number}. ${gloss}${read ? `. ${tr("Read", "पढ़ा")}` : ""}`}
+      onPress={onPress}
+      style={({ pressed }) => [styles.verse, { backgroundColor: pressed ? colors.surfaceHover : isNext ? colors.brassTint : "transparent" }]}
+    >
+      <Text style={{ width: 44, fontFamily: "Sora_600SemiBold", fontSize: 14, lineHeight: 20, color: isNext ? colors.brassSoft : colors.textMuted }}>
+        {n(`${sloka.chapter}.${sloka.verse_number}`)}
+      </Text>
+      <View style={{ flex: 1, minWidth: 0 }}>
+        <Text numberOfLines={1} style={{ fontFamily: "NotoSerifDevanagari_500Medium", fontSize: 16, lineHeight: 28, color: colors.text }}>
+          {firstPada(sloka.sanskrit_devanagari).replace(/।$/, "")}
+        </Text>
+        <Text variant="muted" numberOfLines={2}>
+          {gloss}
+        </Text>
+      </View>
+      {isNext ? (
+        <Text variant="label" color={colors.brassSoft}>
+          {tr("Next", "अगला")}
+        </Text>
+      ) : read ? (
+        <Icon name="check" size={18} color={colors.tealGlow} />
+      ) : null}
+    </Pressable>
+  );
+}
+
+const styles = StyleSheet.create({
+  progressRow: { flexDirection: "row", alignItems: "center", gap: 12, marginTop: 14 },
+  verse: { flexDirection: "row", alignItems: "center", gap: 12, paddingVertical: 14, paddingHorizontal: 16 },
+  jumpGrid: { flexDirection: "row", flexWrap: "wrap", gap: 8, paddingBottom: 8 },
+  jumpCell: {
+    width: 52,
+    height: 44,
+    borderRadius: 14,
+    borderWidth: 1,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+});

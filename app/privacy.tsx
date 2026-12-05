@@ -1,48 +1,94 @@
 import React from "react";
-import { ScrollView, Linking, View } from "react-native";
-import { Screen } from "@/components/Screen";
+import { Linking, StyleSheet, View } from "react-native";
+import { useRouter } from "expo-router";
+import { Page, PageTitle } from "@/components/Page";
 import { Text } from "@/components/Text";
-import { Button } from "@/components/Button";
-import { siteUrl } from "@/api/client";
-import { useLanguage } from "@/context/LanguageContext";
-import { spacing } from "@/theme/tokens";
+import { Icon } from "@/components/Icon";
+import { Group, Row, SectionHeading } from "@/components/ui";
+import { useAuth } from "@/context/AuthContext";
+import { useTheme } from "@/context/ThemeContext";
+import { useTr } from "@/hooks/useYou";
+import { PRIVACY_URL } from "@/lib/brandLinks";
+import { usageCountsAllowed } from "@/storage/local";
+import { exportMyData } from "@/utils/exportData";
 
-const PRIVACY_URL = siteUrl("/privacy");
-
+/** Privacy, plainly (design v3: Privacy). What we keep, what we never do. */
 export default function PrivacyScreen() {
-  const { lang } = useLanguage();
-  return (
-    <Screen>
-      <ScrollView
-        contentContainerStyle={{ paddingBottom: 80, paddingTop: spacing.md }}
-      >
-        <Text variant="display">
-          {lang === "hi" ? "गोपनीयता" : "Privacy"}
-        </Text>
-        <Text variant="soft" style={{ marginTop: spacing.md }}>
-          {lang === "hi"
-            ? "MindKshetra आपके पठन, पसंदीदा, जर्नल, चैट और ज्योतिष विवरण को सेवा चलाने के लिए संसाधित करता है। हम व्यक्तिगत डेटा नहीं बेचते। वेब और मोबाइल एक ही खाते/बैकएंड का उपयोग करते हैं।"
-            : "MindKshetra processes your reading progress, favorites, journal, chat, and astrology details to run the product. We do not sell personal data. Web and mobile share the same account and backend."}
-        </Text>
-        <Text variant="soft" style={{ marginTop: spacing.md }}>
-          {lang === "hi"
-            ? "हम कुछ सीमित प्रथम-पक्ष उत्पाद इवेंट (जैसे श्लोक पूर्ण, स्ट्रीक दर्ज) भी रिकॉर्ड करते हैं — बिना IP पते या यूज़र एजेंट के — केवल अभ्यास सुविधाओं को समझने और बेहतर बनाने के लिए। कोई तृतीय-पक्ष एनालिटिक्स नहीं, कोई विज्ञापन उपयोग नहीं।"
-            : "We also record a small, fixed set of first-party product events (like verse completed or streak recorded) without IP address or user agent, only to understand and improve the practice features. No third-party analytics, no advertising use."}
-        </Text>
-        <Text variant="soft" style={{ marginTop: spacing.md }}>
-          {lang === "hi"
-            ? "पूर्ण नीति वेब पर उपलब्ध है — स्टोर सूची और कानूनी संदर्भ के लिए वही URL उपयोग करें।"
-            : "The full policy lives on the web — use that URL for store listings and legal reference."}
-        </Text>
-        <View style={{ marginTop: spacing.lg }}>
-          <Button
-            testID="privacy-open-url"
-            label={lang === "hi" ? "पूर्ण नीति खोलें" : "Open full policy"}
-            variant="ghost"
-            onPress={() => Linking.openURL(PRIVACY_URL)}
-          />
+  const router = useRouter();
+  const tr = useTr();
+  const { colors } = useTheme();
+  const { isSignedIn, isAnonymous } = useAuth();
+  const member = isSignedIn && !isAnonymous;
+
+  const list = (items: string[], icon: "check" | "close") => (
+    <View style={{ gap: 12 }}>
+      {items.map((s) => (
+        <View key={s} style={styles.item}>
+          <Icon name={icon} size={18} color={icon === "check" ? colors.brassSoft : colors.textMuted} />
+          <Text variant="body" style={{ flex: 1 }}>
+            {s}
+          </Text>
         </View>
-      </ScrollView>
-    </Screen>
+      ))}
+    </View>
+  );
+
+  return (
+    <Page testID="screen-privacy" fallback="/account/personalize">
+      <PageTitle>{tr("Privacy, plainly", "निजता, साफ़-साफ़")}</PageTitle>
+      <SectionHeading title={tr("What we keep", "हम क्या रखते हैं")} />
+      {list(
+        [
+          tr("Your email address, to sign you in.", "आपका ईमेल पता, साइन इन के लिए।"),
+          tr(
+            "Your journal, saved verses, charts and practice record. Only you can see them.",
+            "आपकी डायरी, सहेजे श्लोक, कुंडलियाँ और अभ्यास-लेखा। इन्हें केवल आप देख सकते हैं।"
+          ),
+          tr(
+            "Simple usage counts, first-party, with no IP address or device ID.",
+            "सरल उपयोग गणना, केवल अपनी, बिना IP पते या डिवाइस ID के।"
+          ),
+        ],
+        "check"
+      )}
+      <SectionHeading title={tr("What we never do", "हम क्या कभी नहीं करते")} />
+      {list(
+        [
+          tr("Show ads or let advertisers track you.", "विज्ञापन दिखाना या विज्ञापनदाताओं को आपका पीछा करने देना।"),
+          tr("Sell or share your data.", "आपका डेटा बेचना या साझा करना।"),
+          tr("Send a notification you did not ask for.", "ऐसी सूचना भेजना जो आपने नहीं माँगी।"),
+        ],
+        "close"
+      )}
+      <SectionHeading title={tr("Your controls", "आपके नियंत्रण")} />
+      <Group>
+        {member ? (
+          <Row
+            icon="download"
+            title={tr("Download my data", "मेरा डेटा डाउनलोड करें")}
+            onPress={() => void exportMyData().catch(() => undefined)}
+          />
+        ) : null}
+        <Row
+          icon="pulse"
+          title={tr("Usage counts", "उपयोग गणना")}
+          value={usageCountsAllowed() ? tr("On", "चालू") : tr("Off", "बंद")}
+          onPress={() => router.push("/account/personalize")}
+        />
+        {member ? (
+          <Row icon="trash" danger title={tr("Delete account", "खाता हटाएँ")} onPress={() => router.push("/account")} />
+        ) : null}
+        <Row
+          icon="external"
+          external
+          title={tr("Read the full privacy policy", "पूरी निजता नीति पढ़ें")}
+          onPress={() => void Linking.openURL(PRIVACY_URL)}
+        />
+      </Group>
+    </Page>
   );
 }
+
+const styles = StyleSheet.create({
+  item: { flexDirection: "row", gap: 12, alignItems: "flex-start" },
+});

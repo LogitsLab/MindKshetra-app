@@ -1,43 +1,26 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import {
-  AccessibilityInfo,
-  Animated,
-  Easing,
-  Pressable,
-  StyleSheet,
-  TextInput,
-  View,
-} from "react-native";
+import { AccessibilityInfo, Animated, Easing, Pressable, ScrollView, StyleSheet, TextInput, View } from "react-native";
 import { useRouter } from "expo-router";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import * as Haptics from "expo-haptics";
 import { useKeepAwake } from "expo-keep-awake";
-import Svg, { Circle, Path } from "react-native-svg";
+import Svg, { Circle } from "react-native-svg";
 import { Screen } from "@/components/Screen";
 import { Text } from "@/components/Text";
 import { Button } from "@/components/Button";
-import { PageHero } from "@/components/PageHero";
-import { Rise } from "@/components/Rise";
+import { DockedBar } from "@/components/Page";
+import { Sheet } from "@/components/Sheet";
+import { Chip, ChipWrap, ChoiceCard, IconButton, Note, Segmented } from "@/components/ui";
+import { SessionTop } from "@/components/practice/SessionUI";
 import { MilestoneLine, takeNewMilestone } from "@/components/PracticeMarks";
-import {
-  KeyboardFormScroll,
-  fieldInputProps,
-} from "@/components/KeyboardForm";
+import { fieldInputProps } from "@/components/KeyboardForm";
 import { sadhanaApi } from "@/api/endpoints";
 import { useAuth } from "@/context/AuthContext";
 import { useLanguage } from "@/context/LanguageContext";
 import { useTheme } from "@/context/ThemeContext";
-import {
-  CUSTOM_MANTRA_ID,
-  looksDevanagari,
-  mantras,
-  type Mantra,
-} from "@/data/mantras";
-import {
-  hasJapaChant,
-  japaChantDurationMs,
-  playJapaChant,
-  stopJapaChant,
-} from "@/audio/japa";
+import { useNum, useTr } from "@/hooks/useYou";
+import { CUSTOM_MANTRA_ID, looksDevanagari, mantras, type Mantra } from "@/data/mantras";
+import { hasJapaChant, japaChantDurationMs, playJapaChant, stopJapaChant } from "@/audio/japa";
 import type { Milestone } from "@/data/milestones";
 import {
   appendSadhanaLog,
@@ -52,9 +35,13 @@ import {
   type JapaTarget,
 } from "@/storage/local";
 import { uuidv4 } from "@/utils/uuid";
-import { images } from "@/theme/assets";
-import { radii, spacing, type ThemeColors } from "@/theme/tokens";
+import type { ThemeColors } from "@/theme/tokens";
 
+/**
+ * Japa (design v3: Japa, JapaMantras). A 108-bead mala: tap anywhere on it,
+ * a soft pulse for each bead, a stronger one for the guru bead. Rounds keep
+ * going; Finish for today logs what was counted.
+ */
 const RING_SIZE = 248;
 const BEAD_R = 2.6;
 const GURU_R = 4.5;
@@ -323,414 +310,174 @@ export default function JapaScreen() {
     setEditing(false);
   };
 
-  const summaryTitle = customEmpty
-    ? t("japaCustomNaam")
-    : mantra.devanagari || mantra.iast;
-  const modeLabel = mode === "assisted" ? t("japaModeAssisted") : t("japaModeSelf");
+  const tr = useTr();
+  const num = useNum();
+  const insets = useSafeAreaInsets();
+  const malasToday = Math.floor(todayBeads / target);
+
+  const finishForToday = () => {
+    logSession();
+    if (router.canGoBack()) router.back();
+    else router.replace("/(tabs)/practise");
+  };
+
+  const reset = () => {
+    logSession();
+    totalRef.current = 0;
+    setTotal(0);
+    startedAtRef.current = null;
+    loggedRef.current = false;
+    clientRefRef.current = uuidv4();
+    void getJapaStats().then((s) => {
+      setStats(s);
+      statsBaseRef.current = s.dayBeads;
+    });
+  };
 
   return (
-    <Screen atmosphere="soft" padded={false} edges={["left", "right"]} testID="screen-japa">
-      <KeyboardFormScroll
-        contentContainerStyle={{
-          paddingHorizontal: spacing.md,
-          paddingBottom: spacing.xxl,
-        }}
-        keyboardShouldPersistTaps="handled"
-        showsVerticalScrollIndicator={false}
-      >
-        <Rise>
-          <PageHero
-            fullBleed
-            backFallback="/(tabs)/home"
-            image={images.krishnaCharan}
-            eyebrow={t("homeJapaTitle")}
-            title={t("japaSetupTitle")}
-            intro={t("japaSetupIntro")}
-          />
-        </Rise>
-
-        {/* Setup summary — one tap opens the inline editor. */}
-        <Rise delay={40}>
-          <Pressable
-            onPress={() => (editing ? closeEditor() : openEditor())}
-            accessibilityRole="button"
-            accessibilityLabel={t("japaChangeSetup")}
-            style={[
-              styles.summaryBar,
-              { borderColor: colors.line, backgroundColor: colors.panel },
-            ]}
-          >
-            <View style={{ flex: 1, minWidth: 0 }}>
-              <Text variant="eyebrow" color={colors.brassSoft} style={hiEyebrow}>
-                {t("japaChangeSetup")}
-              </Text>
-              <Text
-                variant="sanskrit"
-                style={{ fontSize: 17, lineHeight: 26, marginTop: 2 }}
-                numberOfLines={1}
-              >
-                {summaryTitle}
-              </Text>
-              <Text variant="muted" numberOfLines={1} style={{ marginTop: 2 }}>
-                {target} · {modeLabel}
-                {mode === "assisted" && !hasJapaChant(mantraId)
-                  ? ` · ${t("japaNoChant")}`
-                  : ""}
-              </Text>
-            </View>
-            <Chevron open={editing} color={colors.brassSoft} />
-          </Pressable>
-        </Rise>
-
-        {editing ? (
-          <Rise delay={60} style={styles.editor}>
-            {stats && (stats.lifetimeBeads > 0 || stats.dayBeads > 0) ? (
-              <View style={{ marginTop: spacing.md }}>
-                {stats.lifetimeBeads > 0 ? (
-                  <Text variant="muted">
-                    {t("japaLifetime")
-                      .replace("{beads}", String(stats.lifetimeBeads))
-                      .replace(
-                        "{malas}",
-                        String(Math.floor(stats.lifetimeBeads / 108))
-                      )}
-                  </Text>
-                ) : null}
-                <Text
-                  variant="muted"
-                  color={colors.brassSoft}
-                  style={{ marginTop: spacing.xs }}
-                >
-                  {stats.dayBeads >= DAILY_GOAL
-                    ? t("japaDailyGoalMet").replace("{n}", String(stats.dayBeads))
-                    : t("japaDailyToday")
-                        .replace("{n}", String(stats.dayBeads))
-                        .replace("{goal}", String(DAILY_GOAL))}
-                </Text>
-              </View>
-            ) : null}
-
-            <Text
-              variant="eyebrow"
-              color={colors.brassSoft}
-              style={[{ marginTop: spacing.lg }, hiEyebrow]}
-            >
-              {t("japaPickTitle")}
-            </Text>
-            <View style={styles.pickGrid}>
-              {mantras.map((m) => {
-                const selected = m.id === mantraId;
-                const chant = hasJapaChant(m.id);
-                return (
-                  <Pressable
-                    key={m.id}
-                    onPress={() => setMantraId(m.id)}
-                    accessibilityRole="radio"
-                    accessibilityState={{ selected }}
-                    style={[
-                      styles.pickCard,
-                      {
-                        borderColor: selected ? colors.brass : colors.line,
-                        backgroundColor: selected
-                          ? colors.surfaceHover
-                          : colors.panel,
-                      },
-                    ]}
-                  >
-                    <View style={styles.pickHead}>
-                      <Text
-                        variant="sanskrit"
-                        style={{ fontSize: 18, lineHeight: 28, flex: 1 }}
-                        numberOfLines={1}
-                      >
-                        {m.devanagari}
-                      </Text>
-                      {chant ? (
-                        <Pressable
-                          onPress={() => previewMantra(m.id)}
-                          hitSlop={10}
-                          accessibilityRole="button"
-                          accessibilityLabel={t("japaPreview")}
-                          style={[
-                            styles.previewBtn,
-                            {
-                              borderColor:
-                                previewId === m.id ? colors.brass : colors.line,
-                              backgroundColor:
-                                previewId === m.id
-                                  ? colors.surfaceHover
-                                  : "transparent",
-                            },
-                          ]}
-                        >
-                          {previewId === m.id ? (
-                            <StopIcon color={colors.brassSoft} />
-                          ) : (
-                            <PlayIcon color={colors.brassSoft} />
-                          )}
-                        </Pressable>
-                      ) : (
-                        <Text variant="muted" style={styles.noChantTag}>
-                          {t("japaNoChant")}
-                        </Text>
-                      )}
-                    </View>
-                    <Text
-                      variant="muted"
-                      numberOfLines={1}
-                      style={{ fontStyle: "italic" }}
-                    >
-                      {m.iast}
-                    </Text>
-                    <Text
-                      variant="muted"
-                      numberOfLines={2}
-                      style={{ marginTop: 4, fontSize: 12, lineHeight: 17 }}
-                    >
-                      {lang === "hi" ? m.meaning_hi : m.meaning_en}
-                    </Text>
-                  </Pressable>
-                );
-              })}
-
-              <Pressable
-                onPress={() => setMantraId(CUSTOM_MANTRA_ID)}
-                accessibilityRole="radio"
-                accessibilityState={{ selected: mantraId === CUSTOM_MANTRA_ID }}
-                style={[
-                  styles.pickCard,
-                  {
-                    borderColor:
-                      mantraId === CUSTOM_MANTRA_ID ? colors.brass : colors.line,
-                    backgroundColor:
-                      mantraId === CUSTOM_MANTRA_ID
-                        ? colors.surfaceHover
-                        : colors.panel,
-                  },
-                ]}
-              >
-                <Text variant="body">{t("japaCustomNaam")}</Text>
-                {mantraId === CUSTOM_MANTRA_ID ? (
-                  <TextInput
-                    value={customNaam}
-                    onChangeText={setCustomNaam}
-                    placeholder={t("japaCustomPlaceholder")}
-                    placeholderTextColor={colors.textMuted}
-                    accessibilityLabel={t("japaCustomNaam")}
-                    {...fieldInputProps}
-                    style={[
-                      styles.customInput,
-                      {
-                        color: colors.text,
-                        borderColor: colors.line,
-                        backgroundColor: colors.inputBg,
-                      },
-                    ]}
-                  />
-                ) : null}
-              </Pressable>
-            </View>
-
-            <Text
-              variant="eyebrow"
-              color={colors.brassSoft}
-              style={{ marginTop: spacing.lg }}
-            >
-              {t("japaTargetLabel")}
-            </Text>
-            <View style={styles.chipRow}>
-              {TARGETS.map((n) => (
-                <Pressable
-                  key={n}
-                  onPress={() => setTarget(n)}
-                  accessibilityRole="radio"
-                  accessibilityState={{ selected: target === n }}
-                  style={[
-                    styles.chip,
-                    {
-                      borderColor: target === n ? colors.brass : colors.line,
-                      backgroundColor:
-                        target === n ? colors.surfaceHover : "transparent",
-                    },
-                  ]}
-                >
-                  <Text color={target === n ? colors.brassSoft : colors.text}>
-                    {n}
-                  </Text>
-                </Pressable>
-              ))}
-            </View>
-
-            <Text
-              variant="eyebrow"
-              color={colors.brassSoft}
-              style={{ marginTop: spacing.lg }}
-            >
-              {t("japaModeLabel")}
-            </Text>
-            <View style={styles.chipRow}>
-              {(["assisted", "self"] as const).map((m) => (
-                <Pressable
-                  key={m}
-                  onPress={() => setMode(m)}
-                  accessibilityRole="radio"
-                  accessibilityState={{ selected: mode === m }}
-                  style={[
-                    styles.chip,
-                    {
-                      borderColor: mode === m ? colors.brass : colors.line,
-                      backgroundColor:
-                        mode === m ? colors.surfaceHover : "transparent",
-                    },
-                  ]}
-                >
-                  <Text color={mode === m ? colors.brassSoft : colors.text}>
-                    {m === "assisted" ? t("japaModeAssisted") : t("japaModeSelf")}
-                  </Text>
-                </Pressable>
-              ))}
-            </View>
-            <Text variant="muted" style={{ marginTop: spacing.sm }}>
-              {mode === "assisted"
-                ? hasJapaChant(mantraId)
-                  ? t("japaModeAssistedHint")
-                  : t("japaModeAssistedNoneHint")
-                : t("japaModeSelfHint")}
-            </Text>
-            {mode === "assisted" && hasJapaChant(mantraId) ? (
-              <Text variant="muted" style={{ marginTop: spacing.xs }}>
-                {t("japaChantCredit")}
-              </Text>
-            ) : null}
-
-            <Button
-              label={t("japaSetupDone")}
-              onPress={closeEditor}
-              disabled={customEmpty}
-              style={{ marginTop: spacing.xl }}
-            />
-          </Rise>
-        ) : (
-          <Pressable
-            style={styles.surface}
-            onPress={onTap}
-            accessibilityRole="button"
-            accessibilityLabel={t("japaTapHint")}
-          >
-            <View style={styles.counter}>
-              {!customEmpty ? (
-                <Text
-                  variant="sanskrit"
-                  style={styles.counterMantra}
-                  numberOfLines={2}
-                >
-                  {mantra.devanagari || mantra.iast}
-                </Text>
-              ) : null}
-              <View style={styles.malaStage}>
-                <MalaRing beadCount={target} litCount={litCount} colors={colors} />
-                <Animated.View
-                  style={[styles.countStack, { transform: [{ scale: pulse }] }]}
-                >
-                  <Text style={[styles.bead, { color: colors.text }]}>
-                    {displayBead}
-                  </Text>
-                  <Text variant="muted">
-                    {t("japaOfTarget").replace("{n}", String(target))}
-                  </Text>
-                </Animated.View>
-              </View>
-              {total > 0 ? (
-                <Text
-                  variant="muted"
-                  color={colors.brassSoft}
-                  style={{ marginTop: spacing.md }}
-                >
-                  {t("japaRound").replace("{n}", String(currentRound))}
-                </Text>
-              ) : null}
-              <Text variant="muted" style={{ marginTop: spacing.xs }}>
-                {goalMet
-                  ? t("japaDailyGoalMet").replace("{n}", String(todayBeads))
-                  : t("japaDailyToday")
-                      .replace("{n}", String(todayBeads))
-                      .replace("{goal}", String(DAILY_GOAL))}
-              </Text>
-              {roundComplete ? (
-                <Text
-                  variant="soft"
-                  color={colors.brassSoft}
-                  style={{ marginTop: spacing.sm, textAlign: "center" }}
-                >
-                  {t("japaTargetDone")} {t("japaKeepGoing")}
-                </Text>
-              ) : null}
-              {milestone ? <MilestoneLine milestone={milestone} /> : null}
-            </View>
-
-            <View style={styles.footer}>
-              {mode === "assisted" ? (
-                <Text
-                  variant="muted"
-                  color={colors.brassSoft}
-                  style={{ textAlign: "center", marginBottom: spacing.sm }}
-                >
-                  {hasJapaChant(mantraId)
-                    ? chantPlaying
-                      ? t("japaAssistedPlaying")
-                      : t("japaAssistedReady")
-                    : t("japaAssistedMuted")}
-                </Text>
-              ) : null}
-              <Text
-                variant="muted"
-                style={{ textAlign: "center", marginBottom: spacing.md }}
-              >
-                {t("japaTapHint")}
-              </Text>
-              <Button
-                variant="ghost"
-                label={t("japaFinish")}
-                onPress={() => {
-                  logSession();
-                  router.back();
-                }}
-              />
-            </View>
-          </Pressable>
-        )}
-      </KeyboardFormScroll>
-    </Screen>
-  );
-}
-
-function PlayIcon({ color }: { color: string }) {
-  return (
-    <Svg width={16} height={16} viewBox="0 0 24 24" fill="none">
-      <Path d="M8 5v14l11-7z" fill={color} />
-    </Svg>
-  );
-}
-
-function StopIcon({ color }: { color: string }) {
-  return (
-    <Svg width={16} height={16} viewBox="0 0 24 24" fill="none">
-      <Path d="M6 6h12v12H6z" fill={color} />
-    </Svg>
-  );
-}
-
-function Chevron({ open, color }: { open: boolean; color: string }) {
-  return (
-    <Svg width={20} height={20} viewBox="0 0 24 24" fill="none">
-      <Path
-        d={open ? "M6 15l6-6 6 6" : "M9 6l6 6-6 6"}
-        stroke={color}
-        strokeWidth={2}
-        strokeLinecap="round"
-        strokeLinejoin="round"
+    <Screen testID="screen-japa" padded={false} edges={["top", "left", "right"]}>
+      <SessionTop
+        onClose={finishForToday}
+        closeLabel={tr("Back", "वापस")}
+        label={tr("Japa", "जप")}
+        right={<IconButton icon="mala" label={tr("Choose mantra", "मंत्र चुनें")} onPress={openEditor} testID="japa-choose" />}
       />
-    </Svg>
+      <ScrollView contentContainerStyle={[styles.body, { paddingBottom: 130 + insets.bottom }]} showsVerticalScrollIndicator={false}>
+        <Pressable accessibilityRole="button" onPress={openEditor} style={styles.mantra}>
+          <Text variant="sanskrit" style={{ textAlign: "center" }}>
+            {customEmpty ? tr("Write your own name to chant", "जपने के लिए अपना नाम लिखें") : mantra.devanagari}
+          </Text>
+          {mantra.iast && mantra.iast !== mantra.devanagari ? (
+            <Text variant="muted" style={{ textAlign: "center", fontStyle: "italic" }}>
+              {mantra.iast}
+            </Text>
+          ) : null}
+        </Pressable>
+
+        <Pressable
+          testID="japa-bead"
+          accessibilityRole="button"
+          accessibilityLabel={tr("Count a bead", "एक मनका गिनें")}
+          accessibilityHint={tr(
+            `${displayBead} of ${target} · round ${currentRound}`,
+            `${target} में से ${displayBead} · चक्र ${currentRound}`
+          )}
+          onPress={onTap}
+          disabled={customEmpty}
+          style={styles.malaWrap}
+        >
+          <Animated.View style={{ transform: [{ scale: pulse }] }}>
+            <MalaRing beadCount={target} litCount={litCount} colors={colors} />
+          </Animated.View>
+          <View style={styles.malaCenter} pointerEvents="none">
+            <Text style={[styles.count, { color: malaFlash ? colors.brassSoft : colors.text }]}>{num(displayBead)}</Text>
+            <Text variant="muted">
+              {tr(`of ${target} · round ${currentRound}`, `${num(target)} में से · चक्र ${num(currentRound)}`)}
+            </Text>
+          </View>
+        </Pressable>
+
+        <Text variant="muted" style={{ textAlign: "center", marginTop: 8 }}>
+          {tr(
+            "Tap anywhere on the mala. A soft pulse marks each bead, a stronger one the guru bead.",
+            "माला पर कहीं भी टैप करें। हर मनके पर हल्का स्पंदन, गुरु मनके पर गहरा।"
+          )}
+        </Text>
+        <ChipWrap style={styles.chips}>
+          <Chip
+            testID="japa-recitation"
+            icon={mode === "assisted" ? "headphones" : "bellOff"}
+            label={mode === "assisted" ? tr("Recitation on", "पाठ चालू") : tr("Recitation off", "पाठ बंद")}
+            selected={mode === "assisted"}
+            onPress={() => setMode(mode === "assisted" ? "self" : "assisted")}
+          />
+          <Chip testID="japa-reset" icon="refresh" label={tr("Reset", "रीसेट")} onPress={reset} />
+        </ChipWrap>
+        {mode === "assisted" && !hasJapaChant(mantra.id) ? (
+          <Note center>{tr("No recitation for this mantra yet; count in silence.", "इस मंत्र का पाठ अभी नहीं है; मौन में गिनें।")}</Note>
+        ) : null}
+        <Text variant="soft" style={{ textAlign: "center", marginTop: 16 }}>
+          {tr(
+            `Today: ${malasToday} ${malasToday === 1 ? "mala" : "malas"} · counted ${todayBeads} beads`,
+            `आज: ${num(malasToday)} माला · ${num(todayBeads)} मनके`
+          )}
+          {goalMet ? tr(" · the day’s mala is complete", " · आज की माला पूर्ण") : ""}
+        </Text>
+        {stats ? (
+          <Text variant="muted" style={{ textAlign: "center", marginTop: 4 }}>
+            {tr(`${stats.lifetimeBeads + total} beads altogether`, `कुल ${num(stats.lifetimeBeads + total)} मनके`)}
+          </Text>
+        ) : null}
+        {milestone ? <MilestoneLine milestone={milestone} /> : null}
+        {chantPlaying ? (
+          <Text variant="muted" style={{ textAlign: "center", marginTop: 8 }}>
+            {tr("Reciting…", "पाठ हो रहा है…")}
+          </Text>
+        ) : null}
+      </ScrollView>
+      <DockedBar>
+        <Button testID="japa-finish" variant="secondary" label={tr("Finish for today", "आज के लिए पूर्ण करें")} onPress={finishForToday} />
+      </DockedBar>
+
+      <Sheet visible={editing} onClose={closeEditor} title={tr("Mantra", "मंत्र")}>
+        <View style={{ gap: 8 }}>
+          {mantras.map((m) => (
+            <ChoiceCard
+              key={m.id}
+              role="radio"
+              testID={`japa-mantra-${m.id}`}
+              title={m.devanagari}
+              subtitle={m.iast}
+              selected={mantraId === m.id}
+              onPress={() => setMantraId(m.id)}
+            >
+              {hasJapaChant(m.id) ? (
+                <Button
+                  variant="text"
+                  icon={previewId === m.id ? "stop" : "play"}
+                  label={previewId === m.id ? tr("Stop", "रोकें") : tr("Listen", "सुनें")}
+                  onPress={() => previewMantra(m.id)}
+                />
+              ) : null}
+            </ChoiceCard>
+          ))}
+          <ChoiceCard
+            role="radio"
+            testID="japa-mantra-custom"
+            title={tr("Your own name or mantra", "अपना नाम या मंत्र")}
+            selected={mantraId === CUSTOM_MANTRA_ID}
+            onPress={() => setMantraId(CUSTOM_MANTRA_ID)}
+          >
+            {mantraId === CUSTOM_MANTRA_ID ? (
+              <TextInput
+                value={customNaam}
+                onChangeText={setCustomNaam}
+                placeholder={tr("Write it here", "यहाँ लिखें")}
+                placeholderTextColor={colors.textMuted}
+                {...fieldInputProps}
+                style={[styles.customInput, { color: colors.text, borderColor: colors.line, backgroundColor: colors.field }]}
+              />
+            ) : null}
+          </ChoiceCard>
+        </View>
+        <Text variant="label" style={{ marginTop: 18 }}>
+          {tr("Beads per round", "प्रति चक्र मनके")}
+        </Text>
+        <Segmented
+          style={{ marginTop: 8 }}
+          options={TARGETS.map((n) => ({ value: String(n), label: num(n) }))}
+          value={String(target)}
+          onChange={(v) => setTarget(Number(v) as JapaTarget)}
+        />
+        <Button
+          testID="japa-use-mantra"
+          style={{ marginTop: 18 }}
+          label={tr("Use this mantra", "यह मंत्र चुनें")}
+          disabled={mantraId === CUSTOM_MANTRA_ID && !customNaam.trim()}
+          onPress={closeEditor}
+        />
+      </Sheet>
+    </Screen>
   );
 }
 
@@ -790,108 +537,12 @@ function MalaRing({
 }
 
 const styles = StyleSheet.create({
-  summaryBar: {
-    marginTop: spacing.lg,
-    flexDirection: "row",
-    alignItems: "center",
-    gap: spacing.sm,
-    paddingVertical: spacing.md,
-    paddingHorizontal: spacing.md,
-    borderWidth: StyleSheet.hairlineWidth * 2,
-    borderRadius: radii.lg,
-  },
-  editor: {
-    marginTop: spacing.xs,
-  },
-  pickGrid: {
-    marginTop: spacing.sm,
-    gap: spacing.sm,
-  },
-  pickCard: {
-    padding: spacing.md,
-    borderWidth: StyleSheet.hairlineWidth * 2,
-    borderRadius: radii.lg,
-  },
-  pickHead: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: spacing.sm,
-  },
-  previewBtn: {
-    width: 34,
-    height: 34,
-    borderRadius: 17,
-    borderWidth: StyleSheet.hairlineWidth * 2,
-    alignItems: "center",
-    justifyContent: "center",
-    flexShrink: 0,
-  },
-  noChantTag: {
-    fontSize: 11,
-    flexShrink: 0,
-  },
-  surface: {
-    paddingTop: spacing.md,
-    paddingBottom: spacing.lg,
-    minHeight: 520,
-  },
-  counter: {
-    alignItems: "center",
-    justifyContent: "center",
-    paddingVertical: spacing.lg,
-  },
-  counterMantra: {
-    fontSize: 22,
-    lineHeight: 34,
-    textAlign: "center",
-    marginBottom: spacing.lg,
-    maxWidth: 340,
-  },
-  malaStage: {
-    width: RING_SIZE,
-    height: RING_SIZE,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  ring: {
-    position: "absolute",
-    left: 0,
-    top: 0,
-  },
-  countStack: {
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  bead: {
-    fontFamily: "Fraunces_600SemiBold",
-    fontSize: 80,
-    lineHeight: 88,
-    letterSpacing: -1,
-  },
-  footer: {
-    paddingBottom: spacing.sm,
-  },
-  customInput: {
-    marginTop: spacing.sm,
-    minHeight: 48,
-    borderWidth: StyleSheet.hairlineWidth * 2,
-    borderRadius: radii.md,
-    paddingHorizontal: spacing.md,
-    fontFamily: "Sora_400Regular",
-    fontSize: 16,
-  },
-  chipRow: {
-    flexDirection: "row",
-    flexWrap: "wrap",
-    gap: spacing.sm,
-    marginTop: spacing.sm,
-  },
-  chip: {
-    minHeight: 40,
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.sm,
-    borderWidth: StyleSheet.hairlineWidth * 2,
-    borderRadius: radii.md,
-    justifyContent: "center",
-  },
+  body: { paddingHorizontal: 20, paddingTop: 8 },
+  mantra: { alignItems: "center", gap: 4, marginTop: 8, minHeight: 56, justifyContent: "center" },
+  malaWrap: { alignSelf: "center", width: RING_SIZE + 40, height: RING_SIZE + 40, alignItems: "center", justifyContent: "center", marginTop: 12 },
+  ring: {},
+  malaCenter: { position: "absolute", alignItems: "center" },
+  count: { fontFamily: "Fraunces_500Medium", fontSize: 56, lineHeight: 66 },
+  chips: { justifyContent: "center", marginTop: 16 },
+  customInput: { marginTop: 10, minHeight: 48, borderRadius: 14, borderWidth: 1, paddingHorizontal: 14, fontSize: 16 },
 });

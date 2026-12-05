@@ -116,6 +116,8 @@ export function resumeNarration(ownerSession: number): boolean {
 
 export type PlayUrlOptions = {
   rate?: number;
+  /** Seconds played and the file's length, as playback moves. */
+  onProgress?: (currentTime: number, duration: number) => void;
   onStart?: () => void;
   onDone?: () => void;
   onStopped?: () => void;
@@ -197,6 +199,10 @@ async function playLoaded(
         options.onError?.();
         return;
       }
+    }
+    if (options.onProgress && "currentTime" in status && typeof status.currentTime === "number") {
+      const duration = typeof status.duration === "number" ? status.duration : 0;
+      options.onProgress(status.currentTime, duration);
     }
     if (status.didJustFinish && !finished) {
       finished = true;

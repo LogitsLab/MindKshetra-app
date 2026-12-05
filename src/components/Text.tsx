@@ -75,7 +75,8 @@ function createVariantStyles(
 ) {
   const lh = (k: keyof typeof typeScale) =>
     scale(hi ? typeScale[k].hi : typeScale[k].line, m);
-  const fs = (k: keyof typeof typeScale) => scale(typeScale[k].size, m);
+  // 13px is the floor at every text size (handoff §2).
+  const fs = (k: keyof typeof typeScale) => Math.max(13, scale(typeScale[k].size, m));
   return StyleSheet.create({
     base: { color: colors.text },
     display: {
