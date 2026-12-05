@@ -345,4 +345,3 @@ const styles = StyleSheet.create({
   planet: { flexDirection: "row", alignItems: "center", gap: 12, paddingHorizontal: 14, paddingVertical: 10 },
   abbr: { width: 36, height: 36, borderRadius: 18, alignItems: "center", justifyContent: "center" },
 });
-
