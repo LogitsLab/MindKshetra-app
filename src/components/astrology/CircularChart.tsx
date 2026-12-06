@@ -1,4 +1,4 @@
-import React from "react";
+import React, { useState } from "react";
 import { View } from "react-native";
 import Svg, { Circle, G, Line, Path, Polygon, Text as SvgText } from "react-native-svg";
 import { Text } from "@/components/Text";
@@ -57,6 +57,9 @@ export function CircularChart({
   onPlanetPress,
 }: Props) {
   const { colors } = useTheme();
+  // viewBox units → at least 13px on screen, whatever the drawn size.
+  const [side, setSide] = useState(SIZE);
+  const unit = 100 / Math.max(200, side);
   const { lang } = useLanguage();
 
   if (tobUnknown && !ascendant) {
@@ -107,7 +110,7 @@ export function CircularChart({
   }
 
   return (
-    <View>
+    <View onLayout={(e) => setSide(Math.min(e.nativeEvent.layout.width, SIZE))}>
       <Svg
         width="100%"
         height={SIZE}
@@ -155,7 +158,7 @@ export function CircularChart({
                     x={label.x}
                     y={label.y + 1}
                     textAnchor="middle"
-                    fontSize="2.6"
+                    fontSize={13 * unit}
                     fill={colors.textMuted}
                   >
                     {SIGN_ABBR[sign]}
@@ -198,7 +201,7 @@ export function CircularChart({
                     x={num.x}
                     y={num.y + 1}
                     textAnchor="middle"
-                    fontSize="2.4"
+                    fontSize={13 * unit}
                     fill={colors.brassSoft}
                   >
                     {String(c.house)}
@@ -231,7 +234,7 @@ export function CircularChart({
                 x={pt.x}
                 y={pt.y + 1}
                 textAnchor="middle"
-                fontSize="3.2"
+                fontSize={14 * unit}
                 fontWeight={item.id === "ascendant" ? "600" : "400"}
                 fill={colors.brassSoft}
                 onPress={onPlanetPress ? () => onPlanetPress(item.id) : undefined}
@@ -245,7 +248,7 @@ export function CircularChart({
           x={CX}
           y={CY + 1}
           textAnchor="middle"
-          fontSize="2.4"
+          fontSize={13 * unit}
           fill={colors.textMuted}
         >
           {mode === "bhav" ? "Bhav" : mode === "combine" ? "Mix" : "Rasi"}

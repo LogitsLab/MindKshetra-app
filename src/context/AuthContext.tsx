@@ -267,7 +267,14 @@ async function mergeOnUpgrade(): Promise<boolean> {
     const drafts = await getJournalDrafts();
     for (const draft of drafts) {
       try {
-        await userApi.addJournal(draft.slokaId, draft.text);
+        if (draft.slokaId > 0 && (!draft.kind || draft.kind === "verse")) {
+          await userApi.addJournal(draft.slokaId, draft.text);
+        } else {
+          await userApi.addJournal(draft.text, {
+            slokaId: draft.slokaId > 0 ? draft.slokaId : undefined,
+            kind: draft.kind && draft.kind !== "verse" ? draft.kind : "reflection",
+          });
+        }
         await removeJournalDrafts((d) => d.at === draft.at);
       } catch {
         /* leave this draft in place */

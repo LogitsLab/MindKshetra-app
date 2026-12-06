@@ -40,7 +40,7 @@ src/
   api/endpoints.ts        # Typed API wrappers
   auth/                   # Supabase client + redirects
   context/                # Auth, Madhav, Language, Theme, TextScale, Onboarding
-  components/astrology/   # Overview, Dasha, Predictions panels
+  components/astrology/   # ChartDesk, birth form, time + agreements, panels
   i18n/                   # en / hi
   theme/                  # Tokens aligned with web DESIGN.md
   storage/local.ts        # AsyncStorage
@@ -78,6 +78,22 @@ Astrology hub
 
 Predictions normalize `chart.predictionsText` from the API (not a top-level `predictions` field).  
 Madhav context clears the opposite of `memberId` / `chartSessionId` to avoid cross-leaks.
+
+### Birth time and what the chart can show
+
+The server decides what a chart can read; the app only shows it. How the
+engine works: [web ARCHITECTURE.md §8](https://github.com/LogitsLab/MindKshetra/blob/main/ARCHITECTURE.md#8-astrology-pipeline).
+
+| Piece | Where | Behavior |
+|-------|-------|----------|
+| Birth form | `BirthDetailsForm.tsx`, `birthDetails.ts` | "I know it" / "Not sure". Under "Not sure", optional "Roughly when?" chips: six 4-hour parts of the day (±120 min), "Around a time…" (±30 min, picker), "No idea". Sends `tobPrecision` + `tobWindowMinutes`; older servers still get `tobUnknown`. |
+| Reading the payload | `timeCertainty.ts` (pure) | `timeCertaintyOf(chart)`, `factKnown(chart, key)`, `claimsOf(chart)`. A value is shown only when its fact is `fixed`; charts without `timeCertainty` fall back to `tobUnknown`. |
+| Chart screen | `ChartDesk.tsx` | Overview hides the ascendant, a varying Moon sign and unknown dasha lords; dasha dates that can still move show "can move by up to N months" instead of a range. Houses, dasha, yogas and vargas tabs show a lock banner when their facts vary. |
+| Time panel + agreements | `TimeAndAgreements.tsx` | "What this chart can show" (known / locked, the Moon's change time, "Add an approximate time"); "What the chart agrees on" per area with one / two / several labels; a Why sheet (supports, pulls the other way, locked, "not a probability" footer). Scores are never shown. |
+| Pressure card | `PressurePracticeCard.tsx` | Uses `factHi` in Hindi. |
+
+Guest charts keep their precision through sign-in: `PendingAstroSave` in
+`src/storage/local.ts` carries `tobPrecision` and `tobWindowMinutes`.
 
 ---
 

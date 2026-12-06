@@ -40,6 +40,11 @@ export function LanguageProvider({ children }: { children: React.ReactNode }) {
   );
 }
 
+/** Same as useLanguage, but safe outside the provider (returns "en"). */
+export function useLangOptional(): AppLang {
+  return useContext(LanguageContext)?.lang ?? "en";
+}
+
 export function useLanguage() {
   const ctx = useContext(LanguageContext);
   if (!ctx) throw new Error("useLanguage requires LanguageProvider");

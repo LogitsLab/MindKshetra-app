@@ -1,5 +1,5 @@
 appId: app.mindkshetra.mobile
-name: Mood opens detail
+name: A feeling from Today, and from all feelings
 tags:
   - core
 ---
@@ -11,10 +11,24 @@ tags:
       visible:
         id: onboarding-continue
     file: ../helpers/complete-onboarding.yaml
+- scrollUntilVisible:
+    element:
+      id: home-feeling-anxious
+    direction: DOWN
+    timeout: 10000
 - tapOn:
-    id: tab-path
+    id: home-feeling-anxious
+- assertVisible:
+    id: screen-mood-detail
 - tapOn:
-    id: home-path-mood
+    id: nav-back
+- scrollUntilVisible:
+    element:
+      id: home-feelings-more
+    direction: DOWN
+    timeout: 10000
+- tapOn:
+    id: home-feelings-more
 - assertVisible:
     id: screen-mood
 - tapOn:

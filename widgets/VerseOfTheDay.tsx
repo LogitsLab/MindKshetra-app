@@ -1,8 +1,10 @@
 import { Text, VStack } from "@expo/ui/swift-ui";
 import {
+  containerBackground,
   font,
   foregroundStyle,
   padding,
+  widgetURL,
 } from "@expo/ui/swift-ui/modifiers";
 import { createWidget, type WidgetEnvironment } from "expo-widgets";
 
@@ -31,10 +33,13 @@ function VerseOfTheDayWidget(
     props.translation ||
     (isAccessory ? "Today’s verse" : "Open MindKshetra for today’s verse.");
   const chip = props.nakshatra || "";
+  // iOS 17 asks every widget for its own background (expo-widgets no longer
+  // adds one); a tap opens today's verse.
+  const root = [containerBackground("#07090f", "widget"), widgetURL("mindkshetra://verse-of-the-day")];
 
   if (family === "accessoryCircular") {
     return (
-      <VStack modifiers={[padding({ all: 4 })]}>
+      <VStack modifiers={[...root, padding({ all: 4 })]}>
         <Text
           modifiers={[
             font({ size: 11, weight: "semibold" }),
@@ -49,7 +54,7 @@ function VerseOfTheDayWidget(
 
   if (family === "accessoryInline") {
     return (
-      <Text modifiers={[font({ size: 12 }), foregroundStyle("#EEF2F7")]}>
+      <Text modifiers={[...root, font({ size: 12 }), foregroundStyle("#EEF2F7")]}>
         {`${refLabel}${chip ? ` · ${chip}` : ""}`}
       </Text>
     );
@@ -58,6 +63,7 @@ function VerseOfTheDayWidget(
   return (
     <VStack
       modifiers={[
+        ...root,
         padding({
           all: isAccessory ? 8 : 14,
         }),

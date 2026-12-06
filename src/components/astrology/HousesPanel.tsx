@@ -42,7 +42,10 @@ export function HousesPanel({
   birth,
 }: Props) {
   const { t, lang } = useLanguage();
-  const gated = desk.tobUnknown || !desk.ascendant;
+  // A noon cast (unknown time) now carries an ascendant: show its houses,
+  // marked approximate, rather than nothing. Only a missing ascendant gates.
+  const gated = !desk.ascendant;
+  const approximate = Boolean(desk.tobUnknown);
 
   // LLM reading (grounded, cached server-side). While it loads — or if the
   // backend is older and has no /houses route — the deterministic view shows.
@@ -80,6 +83,13 @@ export function HousesPanel({
 
   return (
     <View style={{ gap: spacing.sm }}>
+      {approximate ? (
+        <Text variant="muted" testID="houses-approximate">
+          {lang === "hi"
+            ? "अनुमानित, जब तक जन्म समय नहीं जोड़ा जाता"
+            : "Approximate until the time is added"}
+        </Text>
+      ) : null}
       {Array.from({ length: 12 }, (_, i) => i + 1).map((house) => {
         const occupants = desk.planets.filter((p) => p.house === house);
         const lord = houseLordPlacement(desk, house);

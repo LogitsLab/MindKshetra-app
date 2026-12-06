@@ -1,7 +1,7 @@
 import "react-native-reanimated";
 import React, { useCallback, useEffect, useState } from "react";
-import { View } from "react-native";
-import { Stack } from "expo-router";
+import { Pressable, Text as RNText, View } from "react-native";
+import { Stack, type ErrorBoundaryProps } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { KeyboardProvider } from "react-native-keyboard-controller";
@@ -13,15 +13,15 @@ import {
 import { Sora_400Regular, Sora_600SemiBold } from "@expo-google-fonts/sora";
 import * as SplashScreen from "expo-splash-screen";
 import { ThemeProvider, useTheme } from "@/context/ThemeContext";
-import { LanguageProvider, useLanguage } from "@/context/LanguageContext";
+import { LanguageProvider } from "@/context/LanguageContext";
 import { TextScaleProvider } from "@/context/TextScaleContext";
 import { OnboardingProvider } from "@/context/OnboardingContext";
 import { AuthProvider } from "@/context/AuthContext";
 import { MadhavProvider } from "@/context/MadhavContext";
+import { FluteProvider } from "@/context/FluteContext";
 import { warmAudioManifest } from "@/audio/manifest";
 import { BootReveal } from "@/components/BootReveal";
-import { MadhavFab } from "@/components/MadhavFab";
-import { HeaderBrandRight } from "@/components/ScreenHeader";
+import { AskMadhavBadge } from "@/components/AskMadhavBadge";
 import { OnboardingGate } from "@/components/OnboardingGate";
 import { useOnboarding } from "@/context/OnboardingContext";
 import { useDailyVisit } from "@/hooks/useDailyVisit";
@@ -38,7 +38,6 @@ export const unstable_settings = {
 
 function RootNavigator() {
   const { mode, colors } = useTheme();
-  const { t } = useLanguage();
   const { ready } = useOnboarding();
   const segments = useSegments();
   const onOnboarding = segments[0] === "onboarding";
@@ -50,6 +49,8 @@ function RootNavigator() {
   // Pull audio manifest once so Listen isn’t blocked on first tap.
   useEffect(() => {
     warmAudioManifest();
+    // Usage counts can be switched off in Settings; read the choice once.
+    void import("@/storage/local").then((m) => m.loadUsageCounts());
   }, []);
   // Meta App Events + ATT — no-ops until Facebook App ID is configured.
   useEffect(() => {
@@ -71,115 +72,63 @@ function RootNavigator() {
       <Stack
         initialRouteName="index"
         screenOptions={{
-          headerStyle: { backgroundColor: colors.navBg },
-          headerTintColor: colors.text,
-          headerTitleStyle: { fontFamily: "Sora_600SemiBold" },
+          // Design v3: every screen draws its own top bar (a round back or
+          // close, the screen's name centred, one action), so no native header.
+          headerShown: false,
           contentStyle: { backgroundColor: colors.void },
-          headerShadowVisible: false,
-          headerBackButtonDisplayMode: "minimal",
-          headerRight: () => <HeaderBrandRight />,
         }}
       >
-        <Stack.Screen
-          name="index"
-          options={{ headerShown: false }}
-        />
-        <Stack.Screen
-          name="onboarding"
-          options={{ headerShown: false, gestureEnabled: false }}
-        />
-        <Stack.Screen
-          name="(tabs)"
-          options={{ headerShown: false, title: "Home" }}
-        />
+        <Stack.Screen name="index" />
+        <Stack.Screen name="onboarding" options={{ gestureEnabled: false }} />
+        <Stack.Screen name="(tabs)" options={{ title: "Home" }} />
         <Stack.Screen
           name="madhav"
-          options={{
-            presentation: "modal",
-            headerShown: false,
-            animation: "slide_from_bottom",
-          }}
+          options={{ presentation: "modal", animation: "slide_from_bottom" }}
         />
-        <Stack.Screen name="sloka/[id]" options={{ title: "Verse" }} />
-        <Stack.Screen name="verse-of-the-day" options={{ title: "Verse of the Day" }} />
-        <Stack.Screen name="japa" options={{ headerShown: false }} />
-        <Stack.Screen name="pranayama" options={{ headerShown: false }} />
-        <Stack.Screen name="panchang" options={{ headerShown: false }} />
-        <Stack.Screen
-          name="panchang-calendar"
-          options={{ title: "Month calendar" }}
-        />
-        <Stack.Screen name="sadhana" options={{ headerShown: false }} />
-        <Stack.Screen name="community" options={{ headerShown: false }} />
-        <Stack.Screen
-          name="wallpapers"
-          options={{ title: t("wallpapersTitle") }}
-        />
-        <Stack.Screen name="care" options={{ headerShown: false }} />
-        <Stack.Screen name="support" options={{ headerShown: false }} />
-        <Stack.Screen name="paths/index" options={{ headerShown: false }} />
-        <Stack.Screen name="paths/[id]" options={{ headerShown: false }} />
-        {/* Unregistered until now, so all three fell back to expo-router's
-            default header instead of the app's. */}
-        <Stack.Screen
-          name="meditation/index"
-          options={{ headerShown: false }}
-        />
-        <Stack.Screen name="meditation/[day]" options={{ title: "Day" }} />
-        <Stack.Screen
-          name="meditation/daily/[id]"
-          options={{ title: t("medDailiesTitle") }}
-        />
-        <Stack.Screen name="favorites" options={{ title: "Favorites" }} />
-        <Stack.Screen
-          name="account/index"
-          options={{
-            title: "Profile",
-            animation: "slide_from_right",
-            animationDuration: 280,
-            gestureEnabled: true,
-          }}
-        />
-        <Stack.Screen
-          name="account/reflections"
-          options={{ title: "Reflections" }}
-        />
-        <Stack.Screen
-          name="account/achievements"
-          options={{ title: "Achievements" }}
-        />
-        <Stack.Screen
-          name="account/progress"
-          options={{ title: "Progress" }}
-        />
-        <Stack.Screen
-          name="account/personalize"
-          options={{ title: "Personalize" }}
-        />
-        <Stack.Screen
-          name="journal/index"
-          options={{ title: "Journal" }}
-        />
-        <Stack.Screen name="astrology/incognito" options={{ title: "Incognito chart" }} />
-        <Stack.Screen name="astrology/muhurat" options={{ title: "Muhurats" }} />
-        <Stack.Screen name="astrology/horoscope" options={{ title: "Horoscope" }} />
-        <Stack.Screen name="astrology/transits" options={{ title: "Transits" }} />
-        <Stack.Screen name="astrology/members/index" options={{ title: "Members" }} />
-        <Stack.Screen name="astrology/members/new" options={{ title: "Add member" }} />
-        <Stack.Screen
-          name="astrology/members/[id]"
-          options={{ headerShown: false, animation: "slide_from_right" }}
-        />
-        <Stack.Screen name="astrology/milan" options={{ title: "Kundli Milan" }} />
-        <Stack.Screen
-          name="u/[handle]"
-          options={{ title: "Profile", headerShown: false }}
-        />
-        <Stack.Screen name="auth/callback" options={{ headerShown: false }} />
-        <Stack.Screen name="privacy" options={{ title: "Privacy" }} />
+        <Stack.Screen name="search" options={{ animation: "fade" }} />
+        <Stack.Screen name="sign-in" options={{ animation: "slide_from_bottom" }} />
       </Stack>
-      {!onOnboarding ? <MadhavFab /> : null}
+      {!onOnboarding ? <AskMadhavBadge /> : null}
     </>
+  );
+}
+
+/**
+ * When a screen fails to render (design v3: LoadError). This sits outside the
+ * providers, so it speaks both languages and uses the palette directly.
+ */
+export function ErrorBoundary({ retry }: ErrorBoundaryProps) {
+  return (
+    <View style={{ flex: 1, backgroundColor: "#07090f", justifyContent: "center", paddingHorizontal: 24 }}>
+      <RNText accessibilityRole="header" style={{ color: "#f3f0e9", fontSize: 26, lineHeight: 32, fontFamily: "Fraunces_600SemiBold" }}>
+        Couldn’t load this
+      </RNText>
+      <RNText style={{ color: "#f3f0e9", fontSize: 22, lineHeight: 34, marginTop: 4, fontFamily: "NotoSerifDevanagari_600SemiBold" }}>
+        यह लोड नहीं हो सका
+      </RNText>
+      <RNText style={{ color: "#c8cdca", fontSize: 15, lineHeight: 22, marginTop: 12, fontFamily: "Sora_400Regular" }}>
+        Something went quiet on our side. Your saved things are safe; trying again is usually enough.
+      </RNText>
+      <RNText style={{ color: "#c8cdca", fontSize: 15, lineHeight: 26, marginTop: 6, fontFamily: "NotoSerifDevanagari_500Medium" }}>
+        हमारी ओर कुछ रुक गया। आपकी सहेजी चीज़ें सुरक्षित हैं; फिर कोशिश करना प्रायः काफ़ी होता है।
+      </RNText>
+      <Pressable
+        accessibilityRole="button"
+        onPress={() => void retry()}
+        style={({ pressed }) => ({
+          marginTop: 24,
+          minHeight: 52,
+          borderRadius: 26,
+          borderWidth: 1,
+          borderColor: "rgba(201,162,39,0.6)",
+          alignItems: "center",
+          justifyContent: "center",
+          opacity: pressed ? 0.85 : 1,
+        })}
+      >
+        <RNText style={{ color: "#e2c45a", fontSize: 16, fontFamily: "Sora_600SemiBold" }}>Try again · फिर कोशिश करें</RNText>
+      </Pressable>
+    </View>
   );
 }
 
@@ -235,9 +184,11 @@ export default function RootLayout() {
               <OnboardingProvider>
                 <AuthProvider>
                   <MadhavProvider>
-                    <OnboardingGate>
-                      <AppWithBootReveal />
-                    </OnboardingGate>
+                    <FluteProvider>
+                      <OnboardingGate>
+                        <AppWithBootReveal />
+                      </OnboardingGate>
+                    </FluteProvider>
                   </MadhavProvider>
                 </AuthProvider>
               </OnboardingProvider>

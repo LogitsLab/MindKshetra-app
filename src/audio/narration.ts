@@ -5,6 +5,7 @@ import {
 } from "expo-audio";
 import { localAudioUri } from "@/audio/cache";
 import { resolveSpeechUrl } from "@/audio/manifest";
+import { holdFlute } from "@/audio/flute";
 
 /**
  * Narration = pre-generated / recorded audio when the manifest has it, and
@@ -21,6 +22,16 @@ let audioModeSet = false;
 let session = 0;
 /** Active UI callback — notified when something else stops playback. */
 let activeStopped: (() => void) | null = null;
+/** While narration sounds, the background flute steps aside. */
+let releaseFlute: (() => void) | null = null;
+
+function fluteAside(on: boolean): void {
+  if (on && !releaseFlute) releaseFlute = holdFlute();
+  else if (!on && releaseFlute) {
+    releaseFlute();
+    releaseFlute = null;
+  }
+}
 
 export type NarrationOptions = {
   lang: "en" | "hi";
@@ -52,6 +63,7 @@ export function getNarrationSession(): number {
  */
 export function stopNarration(): void {
   session += 1;
+  fluteAside(false);
   const prevStopped = activeStopped;
   clearActiveCallbacks();
   if (player) {
@@ -83,6 +95,7 @@ export function pauseNarration(): boolean {
   if (!player) return false;
   try {
     player.pause();
+    fluteAside(false);
     return true;
   } catch {
     return false;
@@ -93,6 +106,7 @@ export function pauseNarration(): boolean {
 export function resumeNarration(ownerSession: number): boolean {
   if (ownerSession !== session || !player) return false;
   try {
+    fluteAside(true);
     player.play();
     return true;
   } catch {
@@ -102,6 +116,8 @@ export function resumeNarration(ownerSession: number): boolean {
 
 export type PlayUrlOptions = {
   rate?: number;
+  /** Seconds played and the file's length, as playback moves. */
+  onProgress?: (currentTime: number, duration: number) => void;
   onStart?: () => void;
   onDone?: () => void;
   onStopped?: () => void;
@@ -118,7 +134,8 @@ export function prefetchAudioUrl(url: string | null | undefined): void {
 }
 
 async function ensureAudioMode(): Promise<void> {
-  if (audioModeSet) return;
+  // Set every time: the background flute plays in a quieter "ambient" mode
+  // that a verse must not inherit (it would obey the silent switch).
   try {
     await setAudioModeAsync({
       playsInSilentMode: true,
@@ -148,6 +165,9 @@ async function playLoaded(
     return false;
   }
 
+  // Step the flute aside before setting the spoken mode, so a flute that
+  // was about to start does not set its quieter mode after ours.
+  fluteAside(true);
   await ensureAudioMode();
   if (mySession !== session) {
     options.onStopped?.();
@@ -175,12 +195,18 @@ async function playLoaded(
           /* ignore */
         }
         if (player === p) player = null;
+        fluteAside(false);
         options.onError?.();
         return;
       }
     }
+    if (options.onProgress && "currentTime" in status && typeof status.currentTime === "number") {
+      const duration = typeof status.duration === "number" ? status.duration : 0;
+      options.onProgress(status.currentTime, duration);
+    }
     if (status.didJustFinish && !finished) {
       finished = true;
+      fluteAside(false);
       clearActiveCallbacks();
       options.onDone?.();
     }
@@ -188,6 +214,7 @@ async function playLoaded(
   if (options.rate && options.rate !== 1) {
     p.setPlaybackRate(options.rate, "high");
   }
+  fluteAside(true);
   p.play();
   options.onStart?.();
   return true;
@@ -204,6 +231,7 @@ export async function playUrl(
     return await playLoaded(url, options, mySession);
   } catch {
     if (mySession === session) {
+      fluteAside(false);
       clearActiveCallbacks();
       options.onError?.();
     }
@@ -246,6 +274,7 @@ export async function playNarrationIfAvailable(
     return await playLoaded(url, options, mySession);
   } catch {
     if (mySession === session) {
+      fluteAside(false);
       clearActiveCallbacks();
       options.onStopped?.();
     }

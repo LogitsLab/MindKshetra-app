@@ -7,6 +7,7 @@ import { Text } from "@/components/Text";
 import { supabase } from "@/auth/supabase";
 import { completeAuthFromUrl } from "@/auth/redirect";
 import { useTheme } from "@/context/ThemeContext";
+import { useLanguage } from "@/context/LanguageContext";
 import { spacing } from "@/theme/tokens";
 
 function hasAuthParams(url: string | null | undefined): boolean {
@@ -49,7 +50,8 @@ export default function AuthCallbackScreen() {
     refresh_token?: string;
   }>();
   const { colors } = useTheme();
-  const [status, setStatus] = useState("Completing sign-in…");
+  const { lang } = useLanguage();
+  const [status, setStatus] = useState<"working" | "done">("working");
   const linkingUrl = Linking.useURL();
 
   useEffect(() => {
@@ -60,7 +62,7 @@ export default function AuthCallbackScreen() {
         // this screen with a spent `code`. Don't treat that as failure.
         if (await signedInNonAnonymous()) {
           if (!alive) return;
-          setStatus("Signed in");
+          setStatus("done");
           router.replace("/(tabs)/home");
           return;
         }
@@ -106,8 +108,8 @@ export default function AuthCallbackScreen() {
         );
         if (!alive) return;
         if (result === "ok") {
-          setStatus("Signed in");
-          setTimeout(() => router.replace("/account"), 400);
+          setStatus("done");
+          setTimeout(() => router.replace("/sign-in?done=1"), 300);
           return;
         }
         // Last chance: session landed via AuthSession while we were exchanging.
@@ -115,7 +117,7 @@ export default function AuthCallbackScreen() {
           router.replace("/(tabs)/home");
           return;
         }
-        router.replace(`/account?auth_error=${result}`);
+        router.replace(`/sign-in?auth_error=${result}`);
       } catch (e) {
         if (!alive) return;
         if (await signedInNonAnonymous()) {
@@ -127,7 +129,7 @@ export default function AuthCallbackScreen() {
           msg.includes("expired") || msg.includes("invalid")
             ? "otp_expired"
             : "auth_failed";
-        router.replace(`/account?auth_error=${code}`);
+        router.replace(`/sign-in?auth_error=${code}`);
       }
     })();
     return () => {
@@ -153,7 +155,13 @@ export default function AuthCallbackScreen() {
           variant="soft"
           style={{ marginTop: spacing.md, textAlign: "center" }}
         >
-          {status}
+          {status === "done"
+            ? lang === "hi"
+              ? "साइन इन हो गया"
+              : "Signed in"
+            : lang === "hi"
+              ? "साइन इन पूरा हो रहा है…"
+              : "Completing sign-in…"}
         </Text>
       </View>
     </Screen>

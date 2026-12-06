@@ -1,4 +1,5 @@
 import { apiFetch, getApiUrl } from "@/api/client";
+import { usageCountsAllowed } from "@/analytics/usage";
 import type { Milestone } from "@/data/milestones";
 import type {
   AstrologyMember,
@@ -195,6 +196,9 @@ export const userApi = {
       }),
     });
   },
+  /** Remove one journal entry (members; the owner only). */
+  deleteJournal: (id: number | string) =>
+    apiFetch<{ ok: boolean }>(`/api/journal/${id}`, { method: "DELETE" }),
   /** Thin wrapper — 503 when COMMUNITY_REPORTS_ENABLED is paused. */
   report: (contentType: string, contentId: string, reason?: string) =>
     apiFetch<{ ok: boolean }>("/api/report", {
@@ -362,8 +366,12 @@ export const votdApi = {
       id: number;
       ref: string;
       date: string;
+      /** The IST day the verse was chosen for (newer servers). */
+      day?: string;
       offset?: number;
       nakshatra?: string;
+      /** That day's short video; 404 until the 08:00 IST render (newer servers). */
+      reelUrl?: string;
       sloka?: import("@/types").Sloka;
     }>(`/api/votd/today${q ? `?${q}` : ""}`);
   },
@@ -371,8 +379,10 @@ export const votdApi = {
 
 export const eventsApi = {
   /** Fire-and-forget; callers must never await this on a user-facing path. */
-  send: (name: string, props?: Record<string, unknown>) =>
-    apiFetch<{ ok: boolean }>("/api/events", {
+  send: (name: string, props?: Record<string, unknown>, opts?: { essential?: boolean }) =>
+    !opts?.essential && !usageCountsAllowed()
+      ? Promise.resolve({ ok: false })
+      : apiFetch<{ ok: boolean }>("/api/events", {
       method: "POST",
       body: JSON.stringify(props ? { name, props } : { name }),
     }).catch(() => ({ ok: false })),
@@ -565,25 +575,58 @@ export const progressApi = {
     }),
 };
 
+function coordQuery(at?: { lat: number; lng: number } | null): string {
+  if (!at) return "";
+  return `lat=${at.lat.toFixed(4)}&lng=${at.lng.toFixed(4)}`;
+}
+
 export const panchangApi = {
-  /** No args in v1 — the server defaults to the shared New Delhi reference sky. */
-  today: () => apiFetch<PanchangDay>("/api/panchang"),
-  /** Month calendar — `month` as YYYY-MM. Defaults to New Delhi sky. */
-  calendar: (month: string) =>
+  /** The person's Panchang city when chosen; the server defaults to New Delhi. */
+  today: (at?: { lat: number; lng: number } | null) => {
+    const q = coordQuery(at);
+    return apiFetch<PanchangDay>(`/api/panchang${q ? `?${q}` : ""}`);
+  },
+  /** Any one day (YYYY-MM-DD), for the same city as today's view. */
+  day: (date: string, at?: { lat: number; lng: number } | null) => {
+    const q = [`date=${encodeURIComponent(date)}`, coordQuery(at)].filter(Boolean).join("&");
+    return apiFetch<PanchangDay>(`/api/panchang?${q}`);
+  },
+  /** Month calendar — `month` as YYYY-MM, for the same city as the day view. */
+  calendar: (month: string, at?: { lat: number; lng: number } | null) =>
     apiFetch<{
       month: string;
       ianaTz: string;
       days: Array<{
         date: string;
         tithi: string;
+        tithiIndex?: number;
         nakshatra: string;
         vaar: string;
         isEkadashi?: boolean;
         isPurnima?: boolean;
         isAmavasya?: boolean;
       }>;
-      observances: Array<{ date: string; name: string; kind?: string }>;
-    }>(`/api/panchang/calendar?month=${encodeURIComponent(month)}`),
+      /**
+       * The server names each one in `label` ("Mokshada Ekadashi", "Gita
+       * Jayanti") and, on newer servers, `labelHi`. Older servers say
+       * "Shukla Ekadashi" and send no Hindi.
+       */
+      observances: Array<{
+        date: string;
+        kind?: "ekadashi" | "purnima" | "amavasya" | "sankranti" | "festival" | string;
+        label?: string;
+        labelHi?: string;
+        ekadashiId?: string;
+        /** Older payloads. */
+        name?: string;
+        festivalId?: string;
+        verseRef?: string;
+      }>;
+      /** Purnimanta months this calendar month touches (newer servers). */
+      lunarMonths?: Array<{ from: string; nameEn: string; nameHi: string; adhika: boolean }>;
+    }>(
+      `/api/panchang/calendar?month=${encodeURIComponent(month)}${at ? `&${coordQuery(at)}` : ""}`
+    ),
 };
 
 export const profileApi = {
@@ -593,6 +636,7 @@ export const profileApi = {
         handle: string;
         display_name: string | null;
         bio: string | null;
+        avatar_key?: string | null;
         is_public: boolean;
       } | null;
     }>("/api/profile"),
@@ -600,6 +644,7 @@ export const profileApi = {
     handle: string;
     displayName?: string;
     bio?: string;
+    avatarKey?: string;
     isPublic?: boolean;
   }) =>
     apiFetch<{ profile: unknown }>("/api/profile", {
@@ -649,11 +694,37 @@ export const sadhanaApi = {
     ),
 };
 
+export type ChatSessionRow = {
+  id: string;
+  updated_at: string;
+  created_at?: string;
+  title?: string | null;
+  preview?: string | null;
+  message_count?: number;
+  first_cited_sloka_id?: number | null;
+  last_reply?: string | null;
+  first_cited_ref?: string | null;
+};
+
 export const chatApi = {
-  sessions: () =>
-    apiFetch<{ sessions: { id: string; updated_at: string; title?: string }[] }>(
-      "/api/chat/sessions"
+  sessions: (limit?: number) =>
+    apiFetch<{ sessions: ChatSessionRow[] }>(
+      `/api/chat/sessions${limit ? `?limit=${limit}` : ""}`
     ),
+  rename: (sessionId: string, title: string) =>
+    apiFetch<{ ok: boolean }>("/api/chat/sessions", {
+      method: "PATCH",
+      body: JSON.stringify({ sessionId, title }),
+    }),
+  remove: (sessionId: string) =>
+    apiFetch<{ ok: boolean }>(
+      `/api/chat/sessions?sessionId=${encodeURIComponent(sessionId)}`,
+      { method: "DELETE" }
+    ),
+  removeAll: () =>
+    apiFetch<{ ok: boolean; deleted: number }>("/api/chat/sessions?all=1", {
+      method: "DELETE",
+    }),
   session: (sessionId: string) =>
     apiFetch<{ messages: { role: string; content: string }[] }>(
       `/api/chat/sessions?sessionId=${sessionId}`
@@ -726,6 +797,11 @@ async function predictionsAuthHeaders(): Promise<Record<string, string>> {
 
 export const astrologyApi = {
   members: () => apiFetch<{ members: AstrologyMember[] }>("/api/astrology/members"),
+  /** The sky's next sign change for every planet but the Moon (newer servers). */
+  ingresses: () =>
+    apiFetch<{ asOf: string; ingresses: import("@/types").PlanetIngress[] }>(
+      "/api/astrology/ingresses"
+    ),
   createMember: (body: Record<string, unknown>) =>
     apiFetch<{ member: AstrologyMember }>("/api/astrology/members", {
       method: "POST",
@@ -735,6 +811,12 @@ export const astrologyApi = {
     apiFetch<{ member: AstrologyMember }>(`/api/astrology/members/${id}`),
   deleteMember: (id: string) =>
     apiFetch<{ ok: boolean }>(`/api/astrology/members/${id}`, { method: "DELETE" }),
+  /** Edit birth details; the chart and its reading are prepared again. */
+  updateMember: (id: string, body: Record<string, unknown>) =>
+    apiFetch<{ member: AstrologyMember }>(`/api/astrology/members/${id}`, {
+      method: "PATCH",
+      body: JSON.stringify(body),
+    }),
   chart: (id: string) =>
     apiFetch<{ chart: Record<string, unknown> }>(`/api/astrology/members/${id}/chart`),
   practiceCard: (memberId: string) =>
@@ -756,6 +838,19 @@ export const astrologyApi = {
   compute: (body: Record<string, unknown>) =>
     apiFetch<{ chart: Record<string, unknown>; chartSessionId?: string }>(
       "/api/astrology/compute",
+      { method: "POST", body: JSON.stringify(body) }
+    ),
+  /** Time zone (with historical changes) for typed coordinates and a date. */
+  resolveBirth: (body: {
+    dob: string;
+    tob: string | null;
+    tobUnknown: boolean;
+    lat: number;
+    lng: number;
+    placeLabel: string;
+  }) =>
+    apiFetch<{ ianaTz: string; utcOffsetMinutes: number; placeLabel: string; lat: number; lng: number }>(
+      "/api/astrology/resolve-birth",
       { method: "POST", body: JSON.stringify(body) }
     ),
   geocode: (q: string) =>

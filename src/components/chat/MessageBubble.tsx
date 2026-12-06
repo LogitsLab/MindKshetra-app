@@ -1,251 +1,164 @@
 import React from "react";
-import { Pressable, StyleSheet, View } from "react-native";
+import { Image, Pressable, StyleSheet, View } from "react-native";
 import { Text } from "@/components/Text";
+import { Icon } from "@/components/Icon";
 import { MarkdownText } from "@/components/MarkdownText";
 import type { AppLang } from "@/i18n/dictionary";
-import { mentionsCrisisResource } from "@/safety/crisis";
-import { radii, spacing } from "@/theme/tokens";
+import { localDigits } from "@/hooks/useYou";
+import { images } from "@/theme/assets";
+import { radii } from "@/theme/tokens";
 import type { ThemeColors } from "@/theme/tokens";
 import type { Citation } from "@/types";
-
-function citationSnippet(c: Citation, lang: AppLang): string {
-  const text = (lang === "hi" && c.hindi ? c.hindi : c.english)?.trim() ?? "";
-  return text.replace(/\s+/g, " ");
-}
 
 type Props = {
   isUser: boolean;
   content: string;
   chartEpigraph?: string;
   citations?: Citation[];
-  /** Pre-translated speaker label ("You" / "Madhav"). */
-  label: string;
-  /** Label for the practice / sādhana action on a citation. */
-  practiceLabel?: string;
   lang: AppLang;
-  loading: boolean;
+  /** This reply is still arriving. */
+  writing: boolean;
+  /** A message that hasn't reached Madhav yet (offline). */
+  pending?: boolean;
   multiplier: number;
   colors: ThemeColors;
-  onPressCitation: (id: Citation["id"]) => void;
-  onPracticeCitation?: (id: Citation["id"]) => void;
+  onPressCitation: (c: Citation) => void;
+  onShare?: () => void;
+  onSave?: () => void;
+  saved?: boolean;
+  onReport?: () => void;
 };
 
 /**
- * One chat row, memoized so token-stream updates to the last message do not
- * re-render every earlier bubble in the list.
+ * One turn (design v3: MadhavChat). The person's words sit right; Madhav's
+ * reply carries his portrait, what it draws on from a chart, the verses it
+ * names as chips that open the verse, and quiet actions once it is complete.
+ * Memoized so streaming tokens re-render only the last turn.
  */
 export const MessageBubble = React.memo(function MessageBubble({
   isUser,
   content,
   chartEpigraph,
   citations,
-  label,
-  practiceLabel,
   lang,
-  loading,
+  writing,
+  pending,
   multiplier,
   colors,
   onPressCitation,
-  onPracticeCitation,
+  onShare,
+  onSave,
+  saved,
+  onReport,
 }: Props) {
-  const crisis = !isUser && mentionsCrisisResource(content);
-
+  const hi = lang === "hi";
   if (isUser) {
     return (
-      <View
-        style={[
-          styles.userBubble,
-          { backgroundColor: colors.panelStrong, borderColor: colors.hairline },
-        ]}
-      >
-        <Text variant="body">{content}</Text>
+      <View style={{ alignSelf: "flex-end", maxWidth: "86%", alignItems: "flex-end" }}>
+        <View style={[styles.user, { backgroundColor: colors.raised, borderColor: colors.cardEdge }]}>
+          <Text variant="body">{content}</Text>
+        </View>
+        {pending ? (
+          <Text variant="muted" style={{ marginTop: 4 }}>
+            {hi ? "भेजने की प्रतीक्षा में" : "Waiting to send"}
+          </Text>
+        ) : null}
       </View>
     );
   }
 
+  const cites = (citations ?? []).slice(0, 4);
   return (
-    <View style={styles.response}>
-      <View style={styles.responseLabel}>
-        <View style={[styles.responseDot, { backgroundColor: colors.brass }]} />
-        <Text variant="eyebrow" style={{ color: colors.textMuted }}>
-          {label}
+    <View style={styles.reply}>
+      <View style={styles.who}>
+        <Image source={images.madhavPortrait} style={[styles.portrait, { borderColor: colors.brassOutline }]} accessibilityIgnoresInvertColors />
+        <Text variant="label" color={colors.brassSoft}>
+          {hi ? "माधव" : "Madhav"}
+          {writing ? <Text variant="muted">{hi ? " लिख रहे हैं…" : " writing…"}</Text> : null}
         </Text>
       </View>
       {chartEpigraph ? (
-        <View style={styles.epigraph}>
-          <Text
-            variant="title"
-            style={{
-              color: colors.brassSoft,
-              fontFamily: "Fraunces_500Medium",
-              fontStyle: "italic",
-              fontSize: 17 * multiplier,
-              lineHeight: 25 * multiplier,
-            }}
-          >
-            “{chartEpigraph}”
+        <View style={[styles.epigraph, { backgroundColor: colors.brassTint }]}>
+          <Text variant="label" color={colors.brassSoft}>
+            {hi ? "आपकी कुंडली से" : "From your chart"}
           </Text>
-          <View style={[styles.epigraphRule, { backgroundColor: colors.line }]} />
+          <Text variant="body" style={{ marginTop: 4, fontSize: 15 * multiplier, lineHeight: (hi ? 26 : 22) * multiplier }}>
+            {chartEpigraph}
+          </Text>
         </View>
       ) : null}
-      <View
-        style={[
-          styles.teaching,
-          {
-            backgroundColor: colors.panelStrong,
-            borderColor: crisis ? colors.danger : colors.line,
-          },
-        ]}
-      >
-        {content ? (
-          <MarkdownText
-            text={content}
-            variant="body"
-            color={crisis ? colors.danger : colors.textSoft}
-          />
-        ) : (
-          <Text
-            variant="body"
-            style={{ color: crisis ? colors.danger : colors.textSoft }}
-          >
-            {loading ? "…" : ""}
-          </Text>
-        )}
-      </View>
-      {citations && citations.length > 0 ? (
+      {content ? (
+        <MarkdownText text={content} variant="body" color={colors.textSoft} />
+      ) : (
+        <Text variant="body" color={colors.textMuted}>
+          …
+        </Text>
+      )}
+      {cites.length ? (
         <View style={styles.cites}>
-          {citations.slice(0, 4).map((c) => {
-            const snippet = citationSnippet(c, lang);
-            return (
-              <View
-                key={String(c.id)}
-                style={[styles.citeRow, { borderBottomColor: colors.hairline }]}
-              >
-                <Pressable
-                  onPress={() => onPressCitation(c.id)}
-                  style={styles.citeMain}
-                  accessibilityRole="link"
-                >
-                  <Text
-                    variant="muted"
-                    style={{
-                      color: colors.brassSoft,
-                      fontFamily: "Sora_600SemiBold",
-                      fontSize: 12 * multiplier,
-                      lineHeight: 16 * multiplier,
-                    }}
-                  >
-                    {c.ref || `Verse ${c.id}`}
-                  </Text>
-                  {snippet ? (
-                    <Text
-                      variant="muted"
-                      style={{
-                        marginTop: 4,
-                        color: colors.textSoft,
-                        fontSize: 13 * multiplier,
-                        lineHeight: 18 * multiplier,
-                      }}
-                      numberOfLines={2}
-                      ellipsizeMode="tail"
-                    >
-                      {snippet}
-                    </Text>
-                  ) : null}
-                </Pressable>
-                {onPracticeCitation && practiceLabel ? (
-                  <Pressable
-                    onPress={() => onPracticeCitation(c.id)}
-                    accessibilityRole="button"
-                    accessibilityLabel={practiceLabel}
-                    hitSlop={8}
-                    style={[
-                      styles.practiceBtn,
-                      { borderColor: colors.line, backgroundColor: colors.surface },
-                    ]}
-                  >
-                    <Text
-                      variant="muted"
-                      style={{
-                        color: colors.brassSoft,
-                        fontFamily: "Sora_600SemiBold",
-                        fontSize: 11 * multiplier,
-                      }}
-                    >
-                      {practiceLabel}
-                    </Text>
-                  </Pressable>
-                ) : null}
-              </View>
-            );
-          })}
+          {cites.map((c) => (
+            <Pressable
+              key={String(c.id)}
+              accessibilityRole="button"
+              accessibilityLabel={hi ? `श्लोक ${localDigits(c.ref, lang)} खोलें` : `Open verse ${c.ref}`}
+              onPress={() => onPressCitation(c)}
+              style={({ pressed }) => [styles.cite, { backgroundColor: pressed ? colors.surfaceHover : colors.brassTint }]}
+            >
+              <Icon name="book" size={14} color={colors.brassSoft} />
+              <Text variant="label" color={colors.brassSoft}>
+                {localDigits(c.ref || String(c.id), lang)}
+              </Text>
+            </Pressable>
+          ))}
+        </View>
+      ) : null}
+      {!writing && content && (onShare || onSave || onReport) ? (
+        <View style={styles.actions}>
+          {onShare ? <Action icon="share" label={hi ? "साझा करें" : "Share"} onPress={onShare} colors={colors} /> : null}
+          {onSave ? (
+            <Action icon="bookmark" label={saved ? (hi ? "सहेजा गया" : "Saved") : hi ? "उत्तर सहेजें" : "Save reply"} onPress={onSave} colors={colors} active={saved} />
+          ) : null}
+          {onReport ? <Action icon="alert" label={hi ? "समस्या बताएँ" : "Report a problem"} onPress={onReport} colors={colors} /> : null}
         </View>
       ) : null}
     </View>
   );
 });
 
+function Action({
+  icon,
+  label,
+  onPress,
+  colors,
+  active,
+}: {
+  icon: "share" | "bookmark" | "alert";
+  label: string;
+  onPress: () => void;
+  colors: ThemeColors;
+  active?: boolean;
+}) {
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      accessibilityState={active != null ? { selected: active } : undefined}
+      onPress={onPress}
+      style={({ pressed }) => [styles.action, pressed && { backgroundColor: colors.surfaceHover }]}
+    >
+      <Icon name={icon} size={18} color={active ? colors.brassSoft : colors.textMuted} />
+    </Pressable>
+  );
+}
+
 const styles = StyleSheet.create({
-  userBubble: {
-    maxWidth: "85%",
-    alignSelf: "flex-end",
-    borderWidth: StyleSheet.hairlineWidth * 2,
-    borderRadius: radii.md,
-    padding: spacing.md,
-  },
-  response: {
-    alignSelf: "stretch",
-    marginTop: spacing.sm,
-  },
-  responseLabel: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: spacing.sm,
-    marginBottom: spacing.sm,
-  },
-  responseDot: {
-    width: 5,
-    height: 5,
-    borderRadius: 3,
-    opacity: 0.7,
-  },
-  epigraph: {
-    paddingLeft: spacing.lg,
-    paddingRight: spacing.sm,
-    marginBottom: spacing.md,
-  },
-  epigraphRule: {
-    width: 48,
-    height: StyleSheet.hairlineWidth * 2,
-    marginTop: spacing.sm,
-  },
-  teaching: {
-    marginLeft: spacing.lg,
-    borderWidth: StyleSheet.hairlineWidth * 2,
-    borderRadius: radii.md,
-    padding: spacing.md,
-  },
-  cites: {
-    marginLeft: spacing.lg,
-    marginTop: spacing.md,
-    gap: 2,
-  },
-  citeRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: spacing.sm,
-    paddingVertical: spacing.sm,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    minHeight: 52,
-  },
-  citeMain: {
-    flex: 1,
-    minWidth: 0,
-  },
-  practiceBtn: {
-    paddingHorizontal: spacing.sm,
-    paddingVertical: spacing.xs,
-    borderRadius: radii.sm,
-    borderWidth: StyleSheet.hairlineWidth * 2,
-  },
+  user: { borderWidth: 1, borderRadius: radii.md, borderBottomRightRadius: 6, paddingVertical: 12, paddingHorizontal: 16 },
+  reply: { alignSelf: "stretch", marginTop: 8 },
+  who: { flexDirection: "row", alignItems: "center", gap: 8, marginBottom: 8 },
+  portrait: { width: 28, height: 28, borderRadius: 14, borderWidth: 1 },
+  epigraph: { borderRadius: 16, padding: 14, marginBottom: 12 },
+  cites: { flexDirection: "row", flexWrap: "wrap", gap: 8, marginTop: 12 },
+  cite: { flexDirection: "row", alignItems: "center", gap: 6, minHeight: 36, paddingHorizontal: 12, borderRadius: 18 },
+  actions: { flexDirection: "row", gap: 4, marginTop: 6, marginLeft: -10 },
+  action: { width: 44, height: 44, borderRadius: 22, alignItems: "center", justifyContent: "center" },
 });
