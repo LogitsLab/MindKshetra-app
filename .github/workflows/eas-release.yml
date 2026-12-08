@@ -117,9 +117,9 @@ jobs:
         if: steps.eas_setup.outcome == 'failure'
         run: npm install -g eas-cli
 
-      # EXPO_TOKEN must belong to the Expo owner of this project (imsaksham.c).
+      # EXPO_TOKEN must belong to the Expo owner of this project (mindkshetra).
       # A token from another account used to fail every store release with
-      # "Entity not authorized: AppEntity[93fe4bed-...]". Skip instead of
+      # "Entity not authorized: AppEntity[662f0bbf-...]". Skip instead of
       # painting the commit red.
       - name: Verify Expo token can access this project
         id: expo
@@ -130,7 +130,7 @@ jobs:
           set -e
           echo "$who"
           if [ -z "${EXPO_TOKEN:-}" ] || [ "$who_code" -ne 0 ]; then
-            echo "::warning::EXPO_TOKEN missing or eas whoami failed. Create a token while logged in as imsaksham.c. Skipping store release."
+            echo "::warning::EXPO_TOKEN missing or eas whoami failed. Create a token while logged in as mindkshetra. Skipping store release."
             echo "skip=true" >> "$GITHUB_OUTPUT"
             exit 0
           fi
@@ -141,7 +141,7 @@ jobs:
           echo "$info"
           if [ "$info_code" -ne 0 ]; then
             if echo "$info" | grep -qiE 'not authorized|Entity not authorized|incorrect user'; then
-              echo "::warning::EXPO_TOKEN cannot read this Expo project (owner imsaksham.c). Update the GitHub secret. Skipping store release."
+              echo "::warning::EXPO_TOKEN cannot read this Expo project (owner mindkshetra). Update the GitHub secret. Skipping store release."
               echo "skip=true" >> "$GITHUB_OUTPUT"
               exit 0
             fi
@@ -249,7 +249,7 @@ jobs:
             echo "- **Platforms:** \`${{ steps.plat.outputs.platform }}\`"
             echo "- **Submit profile:** \`${{ steps.plat.outputs.submit_profile }}\`"
             echo "- **Expo access skip:** \`${{ steps.expo.outputs.skip }}\`"
-            echo "- **Dashboard:** https://expo.dev/accounts/imsaksham.c/projects/mindkshetra"
+            echo "- **Dashboard:** https://expo.dev/accounts/mindkshetra/projects/mindkshetra"
             echo ""
             echo "iOS App Review: after the build is processed, Saksham Chaurasia submits from App Store Connect in the browser. Do not submit for review via the ASC API key."
             echo ""

@@ -8,6 +8,15 @@
       "developmentClient": true,
       "distribution": "internal"
     },
+    "development-dev": {
+      "extends": "development",
+      "env": {
+        "EXPO_PUBLIC_API_URL": "https://mind-dev.logitslab.com",
+        "EXPO_PUBLIC_SUPABASE_URL": "https://awqvyohcdxamkacwlsnq.supabase.co",
+        "EXPO_PUBLIC_SUPABASE_ANON_KEY": "sb_publishable_sEuLUIynHFGiFogHqN3Xtg_FypVeoGV",
+        "EXPO_PUBLIC_AUDIO_BASE_URL": "https://bpxszivjvexmqznnshlx.supabase.co/storage/v1/object/public/audio"
+      }
+    },
     "preview": {
       "distribution": "internal"
     },
