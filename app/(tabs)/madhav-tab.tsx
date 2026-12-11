@@ -9,6 +9,7 @@ import { Text } from "@/components/Text";
 import { Button } from "@/components/Button";
 import { Icon } from "@/components/Icon";
 import { Chip, ChipWrap, Group, Row, SectionHeading } from "@/components/ui";
+import { Painting } from "@/components/Painting";
 import { YouActions } from "@/components/ScreenHeader";
 import { ConversationRow, Tag, messagesLabel, useConversationSheet, whenLabel } from "@/components/madhav/ConversationRows";
 import { astrologyApi, chatApi, type ChatSessionRow } from "@/api/endpoints";
@@ -18,7 +19,7 @@ import { useTheme } from "@/context/ThemeContext";
 import { useFeaturedVerses } from "@/hooks/useFeaturedVerses";
 import { useNum, useTr, useYou } from "@/hooks/useYou";
 import { images } from "@/theme/assets";
-import { spacing } from "@/theme/tokens";
+import { mediaOverlay, spacing } from "@/theme/tokens";
 
 /**
  * The Madhav tab (design v3, row G): a hub, not a chat. New conversation is
@@ -92,9 +93,10 @@ export default function MadhavTabScreen() {
         </View>
 
         {/* The hero: Madhav's painting, portrait, the one brass button. */}
-        <View style={[styles.hero, { backgroundColor: colors.track }]}>
-          <Image source={images.pathMadhav} style={StyleSheet.absoluteFill} resizeMode="cover" />
+        <View style={[styles.hero, { backgroundColor: mediaOverlay.ground }]}>
+          <Painting source={images.pathMadhav} focus={[0.62, 0.58]} />
           <LinearGradient
+            pointerEvents="none"
             colors={["rgba(7,9,15,0.20)", "rgba(7,9,15,0.46)", "rgba(7,9,15,0.84)"]}
             locations={[0, 0.45, 1]}
             style={StyleSheet.absoluteFill}

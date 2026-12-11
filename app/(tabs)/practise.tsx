@@ -1,5 +1,5 @@
 import React from "react";
-import { Image, Pressable, StyleSheet, View, type ImageSourcePropType } from "react-native";
+import { type ImageSourcePropType } from "react-native";
 import { useRouter } from "expo-router";
 import { TabPage } from "@/components/Page";
 import { Text } from "@/components/Text";
@@ -36,23 +36,24 @@ export default function PracticeTab() {
       {session ? (
         <PaintingCard
           image={images.pathMeditation}
-          lamp
-          style={{ marginTop: 18 }}
+          height={360}
+          focus={[0.3, 0.6]}
+          style={{ marginTop: 20 }}
           testID="practice-course"
           accessibilityLabel={tr("Continue your course", "अपना पाठ्यक्रम जारी रखें")}
           onPress={() => router.push("/meditation")}
         >
-          <Text variant="label" color={colors.brassSoft}>
+          <Text variant="label" color={colors.onPaintingBrass}>
             {courseDone
               ? tr("Forty-five days of sitting · complete", "बैठने के पैंतालीस दिन · पूर्ण")
               : course.completedDays.length > 0
                 ? tr(`Continue your course · Day ${day} of 45`, `अपना पाठ्यक्रम जारी रखें · दिन ${num(day)} / ${num(45)}`)
                 : tr("Forty-five days of sitting · Day 1", "बैठने के पैंतालीस दिन · दिन १")}
           </Text>
-          <Text variant="title" style={{ marginTop: 4 }}>
+          <Text variant="title" color={colors.onMedia} style={{ marginTop: 4 }}>
             {tr(session.title_en, session.title_hi)}
           </Text>
-          <Text variant="muted" style={{ marginTop: 2 }}>
+          <Text variant="muted" color={colors.onMediaMuted} style={{ marginTop: 2 }}>
             {tr(
               `${session.duration_minutes} min · guidance, then silence`,
               `${num(session.duration_minutes)} मिनट · मार्गदर्शन, फिर मौन`
@@ -100,7 +101,7 @@ export default function PracticeTab() {
       </TileGrid>
 
       <SectionHeading title={tr("Your journeys", "आपकी यात्राएँ")} action={tr("All", "सब")} onAction={() => router.push("/paths")} />
-      <View style={{ gap: 10 }}>
+      <TileGrid columns={2}>
         <JourneyCard
           testID="home-practice-sadhana"
           image={journeyArt("sadhana")}
@@ -121,7 +122,7 @@ export default function PracticeTab() {
             onPress={() => router.push(`/paths/${p.id}`)}
           />
         ))}
-      </View>
+      </TileGrid>
 
       <SectionHeading title={tr("One-off sits", "एक-बार बैठकें")} action={tr("All", "सब")} onAction={() => router.push("/meditation/library")} />
       <Group>
@@ -138,20 +139,27 @@ export default function PracticeTab() {
       </Group>
 
       <SectionHeading title={tr("Together", "साथ में")} />
-      <PaintingCard image={images.pathCommunity} height={110} testID="practice-sangha" onPress={() => router.push("/community")}>
-        <Text variant="label" color={colors.brassSoft}>
+      <PaintingCard
+        image={images.pathCommunity}
+        height={250}
+        focus={[0.5, 0.6]}
+        testID="practice-sangha"
+        accessibilityLabel={tr("Sit together", "साथ बैठें")}
+        onPress={() => router.push("/community")}
+      >
+        <Text variant="label" color={colors.onPaintingBrass}>
           {tr("Every Sunday · 19:00", "हर रविवार · १९:००")}
         </Text>
-        <Text variant="title" style={{ marginTop: 4 }}>
+        <Text variant="title" color={colors.onMedia} style={{ marginTop: 4 }}>
           {tr("Sit together", "साथ बैठें")}
         </Text>
-        <Text variant="soft" style={{ marginTop: 4 }}>
+        <Text variant="soft" color={colors.onMediaMuted} style={{ marginTop: 6 }}>
           {tr(
             "A live sit under one sky. Join the channel, sit, mark that you came.",
             "एक आकाश के नीचे साथ बैठक। चैनल से जुड़ें, बैठें, अपनी उपस्थिति दर्ज करें।"
           )}
         </Text>
-        <Text variant="link" color={colors.brassSoft} style={{ marginTop: 10 }}>
+        <Text variant="link" color={colors.onPaintingBrass} style={{ marginTop: 10 }}>
           {tr("See this week’s sit", "इस सप्ताह की बैठक देखें")}
         </Text>
       </PaintingCard>
@@ -173,37 +181,24 @@ function JourneyCard({
   testID?: string;
 }) {
   const { colors } = useTheme();
+  // The design's journey cards: a painting, two to a row, words at the foot.
   return (
-    <Pressable
+    <PaintingCard
+      image={image}
+      height={196}
+      radius={20}
+      padding={16}
+      focus={[0.7, 0.6]}
       testID={testID}
-      accessibilityRole="button"
-      accessibilityLabel={title}
+      accessibilityLabel={`${meta}. ${title}`}
       onPress={onPress}
-      style={({ pressed }) => [
-        styles.journey,
-        { backgroundColor: colors.surface, borderColor: colors.line, opacity: pressed ? 0.88 : 1 },
-      ]}
     >
-      <Image source={image} style={styles.journeyArt} resizeMode="cover" />
-      <View style={{ flex: 1, minWidth: 0 }}>
-        <Text variant="muted">{meta}</Text>
-        <Text variant="body" numberOfLines={2}>
-          {title}
-        </Text>
-      </View>
-    </Pressable>
+      <Text variant="label" color={colors.onPaintingBrass} numberOfLines={3}>
+        {meta}
+      </Text>
+      <Text variant="section" color={colors.onMedia} numberOfLines={3} style={{ marginTop: 4 }}>
+        {title}
+      </Text>
+    </PaintingCard>
   );
 }
-
-const styles = StyleSheet.create({
-  journey: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 14,
-    padding: 10,
-    paddingRight: 16,
-    borderRadius: 20,
-    borderWidth: 1,
-  },
-  journeyArt: { width: 64, height: 64, borderRadius: 14 },
-});

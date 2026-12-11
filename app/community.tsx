@@ -96,14 +96,14 @@ export default function SitTogetherScreen() {
       }
     >
       <PageTitle>{tr("Sit together", "साथ बैठें")}</PageTitle>
-      <PaintingCard image={images.pathCommunity} height={140} lamp style={{ marginTop: 16 }}>
-        <Text variant="label" color={colors.brassSoft}>
+      <PaintingCard image={images.pathCommunity} height={260} focus={[0.5, 0.6]} style={{ marginTop: 20 }}>
+        <Text variant="label" color={colors.onPaintingBrass}>
           {tr("This week’s live sit", "इस सप्ताह की सामूहिक बैठक")}
         </Text>
-        <Text variant="title" style={{ marginTop: 4 }}>
+        <Text variant="title" color={colors.onMedia} style={{ marginTop: 4 }}>
           {tr("Sunday · 19:00 IST", "रविवार · १९:०० IST")}
         </Text>
-        <Text variant="soft" style={{ marginTop: 4 }}>
+        <Text variant="soft" color={colors.onMediaMuted} style={{ marginTop: 6 }}>
           {tr("Twenty minutes: one verse, then silence together.", "बीस मिनट: एक श्लोक, फिर साथ में मौन।")}
         </Text>
       </PaintingCard>

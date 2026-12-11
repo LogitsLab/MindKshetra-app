@@ -32,6 +32,7 @@ export default function GitaScreen() {
   const { lang } = useLanguage();
   const tr = useTr();
   const n = useNum();
+  const { colors } = useTheme();
   const progress = useReadingProgress();
   const [continueVerse, setContinueVerse] = useState<Sloka | null>(null);
 
@@ -87,30 +88,31 @@ export default function GitaScreen() {
     >
       <SearchField label={tr("Search verses, words, feelings", "श्लोक, शब्द, भावना खोजें")} onPress={() => router.push("/search")} />
 
-      <PaintingCard image={images.pathExplore} height={96} lamp style={{ marginTop: 20 }}>
+      <PaintingCard image={images.pathExplore} height={340} focus={[0.3, 0.6]} style={{ marginTop: 20 }}>
         <View style={styles.metaRow}>
           <View style={{ flex: 1 }}>
-            <BrassLabel>{cursor ? tr("Continue reading", "पढ़ना जारी रखें") : tr("Begin reading", "पढ़ना शुरू करें")}</BrassLabel>
+            <BrassLabel onMedia>{cursor ? tr("Continue reading", "पढ़ना जारी रखें") : tr("Begin reading", "पढ़ना शुरू करें")}</BrassLabel>
           </View>
-          <Text variant="muted">
+          <Text variant="muted" color={colors.onMediaMuted}>
             {tr(
               `${n(readInChapter)} of ${n(chapter.verses_count)}`,
               `${n(chapter.verses_count)} में से ${n(readInChapter)}`
             )}
           </Text>
         </View>
-        <Text variant="title" style={{ marginTop: 6 }}>
+        <Text variant="title" color={colors.onMedia} style={{ marginTop: 6 }}>
           {tr(`Chapter ${n(chapter.number)} · ${chapterName(chapter)}`, `अध्याय ${n(chapter.number)} · ${chapterName(chapter)}`)}
         </Text>
         {continueVerse ? (
           <Text
-            style={{ fontFamily: "NotoSerifDevanagari_500Medium", fontSize: 17, lineHeight: 30, marginTop: 6 }}
+            style={{ fontFamily: "NotoSerifDevanagari_500Medium", fontSize: 17, lineHeight: 30, marginTop: 6, color: colors.onMedia }}
             numberOfLines={1}
           >
             {firstLine(continueVerse.sanskrit_devanagari)}
           </Text>
         ) : null}
         <ProgressBar
+          onMedia
           value={chapter.verses_count ? readInChapter / chapter.verses_count : 0}
           style={{ marginTop: 14 }}
           label={tr(`${readInChapter} of ${chapter.verses_count} read`, `${chapter.verses_count} में से ${readInChapter} पढ़े`)}
@@ -155,9 +157,9 @@ export default function GitaScreen() {
   );
 }
 
-function BrassLabel({ children }: { children: React.ReactNode }) {
+function BrassLabel({ children, onMedia }: { children: React.ReactNode; onMedia?: boolean }) {
   const { colors } = useTheme();
-  return <Text variant="label" color={colors.brassSoft}>{children}</Text>;
+  return <Text variant="label" color={onMedia ? colors.onPaintingBrass : colors.brassSoft}>{children}</Text>;
 }
 
 function ChapterRow({ chapter, done, onPress }: { chapter: ChapterMeta; done: number; onPress: () => void }) {

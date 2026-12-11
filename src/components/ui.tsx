@@ -5,7 +5,6 @@
  */
 import React, { type ReactNode } from "react";
 import {
-  Image,
   Pressable,
   StyleSheet,
   TextInput,
@@ -19,8 +18,9 @@ import { LinearGradient } from "expo-linear-gradient";
 import * as Haptics from "expo-haptics";
 import { Text } from "@/components/Text";
 import { Icon, type IconName } from "@/components/Icon";
+import { Painting, type Focus } from "@/components/Painting";
 import { useTheme } from "@/context/ThemeContext";
-import { radii, spacing } from "@/theme/tokens";
+import { mediaOverlay, radii, spacing } from "@/theme/tokens";
 
 /* ------------------------------------------------------------------ Card */
 
@@ -128,7 +128,7 @@ export function Row({
     <View style={styles.row}>
       {thumb ? (
         <View style={[styles.thumb, { backgroundColor: colors.track, borderColor: colors.cardEdge }]}>
-          <Image source={thumb} style={StyleSheet.absoluteFill} resizeMode="cover" />
+          <Painting source={thumb} />
         </View>
       ) : icon ? (
         <View style={[styles.iconTile, { backgroundColor: danger ? colors.dangerBg : colors.tealTint }]}>
@@ -834,52 +834,51 @@ export function ProgressBar({
 /* ----------------------------------------------------------- PaintingCard */
 
 /**
- * A card that opens on one of the app's paintings. Paintings stay dark in
- * both themes, so the words below the picture sit on the card while the
- * picture itself fades into it under a veil.
+ * A card made of one of the app's paintings, as the design draws it: the
+ * painting covers the whole card under a veil that deepens towards the foot,
+ * and the words sit on the painting at the bottom. Paintings stay dark in both
+ * themes, so the words use the on-painting colours (`onMedia`,
+ * `onMediaMuted`, `onPaintingBrass`) in light mode too.
+ *
+ * `height` is the design's height; the card grows if its words need more
+ * (Hindi, larger text). `focus` is the design's `object-position`. Without
+ * children it is a picture alone (onboarding's Kurukshetra).
  */
 export function PaintingCard({
   image,
-  height = 132,
+  height = 260,
+  focus,
+  radius = 24,
+  veil = "words",
+  padding = 20,
   children,
   onPress,
-  lamp,
   style,
   accessibilityLabel,
   testID,
 }: {
   image: ImageSourcePropType;
   height?: number;
-  children: ReactNode;
+  focus?: Focus;
+  radius?: number;
+  /** words: darker at the foot, where the words sit. picture: no words. */
+  veil?: "words" | "picture";
+  padding?: number;
+  children?: ReactNode;
   onPress?: () => void;
-  lamp?: boolean;
   style?: StyleProp<ViewStyle>;
   accessibilityLabel?: string;
   testID?: string;
 }) {
-  const { colors, mode } = useTheme();
+  const v = veil === "picture" ? mediaOverlay.pictureVeil : mediaOverlay.cardVeil;
   const body = (
     <View
-      style={[
-        styles.card,
-        {
-          backgroundColor: colors.field,
-          borderColor: lamp ? colors.brassOutline : colors.cardEdge,
-        },
-        mode === "light" && styles.lightLift,
-        style,
-      ]}
+      testID={onPress ? undefined : testID}
+      style={[styles.paintingCard, { minHeight: height, borderRadius: radius }, style]}
     >
-      <View style={{ height, backgroundColor: colors.track }}>
-        <Image source={image} style={StyleSheet.absoluteFill} resizeMode="cover" accessibilityIgnoresInvertColors />
-        <LinearGradient
-          pointerEvents="none"
-          colors={["rgba(7,9,15,0)", mode === "dark" ? "rgba(15,24,30,0.92)" : "rgba(7,9,15,0.30)"]}
-          locations={[0.35, 1]}
-          style={StyleSheet.absoluteFill}
-        />
-      </View>
-      <View style={{ padding: 20, paddingTop: 16 }}>{children}</View>
+      <Painting source={image} focus={focus} />
+      <LinearGradient pointerEvents="none" colors={v.colors} locations={v.locations} style={StyleSheet.absoluteFill} />
+      {children ? <View style={{ padding }}>{children}</View> : null}
     </View>
   );
   if (!onPress) return body;
@@ -1206,6 +1205,11 @@ const styles = StyleSheet.create({
     borderRadius: 12,
     overflow: "hidden",
     borderWidth: 1,
+  },
+  paintingCard: {
+    overflow: "hidden",
+    justifyContent: "flex-end",
+    backgroundColor: mediaOverlay.ground,
   },
   chipRow: { flexDirection: "row", alignItems: "center" },
   chipTap: { minHeight: 44, justifyContent: "center" },

@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
-import { Image, Pressable, ScrollView, Share, StyleSheet, View, useWindowDimensions } from "react-native";
+import { Pressable, ScrollView, Share, StyleSheet, View, useWindowDimensions } from "react-native";
 import { useFocusEffect, useRouter, type Href } from "expo-router";
 import { LinearGradient } from "expo-linear-gradient";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -8,6 +8,7 @@ import { Text } from "@/components/Text";
 import { Button } from "@/components/Button";
 import { Icon } from "@/components/Icon";
 import { Card, Chip, ChipWrap, Group, Note, Row, SectionHeading } from "@/components/ui";
+import { Painting } from "@/components/Painting";
 import { YouActions } from "@/components/ScreenHeader";
 import { MoonPhase, SunArc } from "@/components/today/Sky";
 import { progressApi, userApi } from "@/api/endpoints";
@@ -32,7 +33,15 @@ import { getGuestProgress, getGuestStreakCurrent, getPracticeDays, getSadhanaLog
 import { images, moodAccent } from "@/theme/assets";
 import { mediaOverlay, spacing } from "@/theme/tokens";
 
+/**
+ * The design's hero: 304 high on a 390 x 844 board whose top 60 points are the
+ * status bar. The app starts the header at insets.top + 12 instead, so the
+ * hero is measured from there; 90 points of painting stay below the sky line,
+ * 44 of them under the verse card. It grows when its words need more room.
+ */
 const HERO_HEIGHT = 304;
+const HERO_STATUS = 60;
+const HERO_FOOT = 90;
 const FEELINGS = ["anxious", "hopeful", "confused", "grateful", "lonely"] as const;
 
 /** "2026-11-30T06:57:10+05:30" → "06:57": the city's wall clock, not the device's. */
@@ -220,10 +229,20 @@ export default function TodayScreen() {
     <Screen testID="screen-home" padded={false} edges={["left", "right"]}>
       <ScrollView contentContainerStyle={{ paddingBottom: Math.max(bottomPad, 170) }} showsVerticalScrollIndicator={false}>
         {/* The painting opens the day; paintings stay dark in both themes. */}
-        <View style={[styles.hero, { height: HERO_HEIGHT + insets.top - 20, backgroundColor: colors.track }]}>
-          <Image source={painting} style={StyleSheet.absoluteFill} resizeMode="cover" accessibilityIgnoresInvertColors />
-          <LinearGradient colors={mediaOverlay.heroVeil} locations={[0, 0.34, 0.62, 1]} style={StyleSheet.absoluteFill} />
-          <View style={[styles.heroBody, { paddingTop: insets.top + 12 }]}>
+        <View
+          style={[
+            styles.hero,
+            { minHeight: HERO_HEIGHT - HERO_STATUS + insets.top + 12, backgroundColor: mediaOverlay.ground },
+          ]}
+        >
+          <Painting source={painting} focus={[0.6, 0.62]} />
+          <LinearGradient
+            pointerEvents="none"
+            colors={mediaOverlay.heroVeil}
+            locations={[0, 0.34, 0.62, 1]}
+            style={StyleSheet.absoluteFill}
+          />
+          <View style={[styles.heroBody, { paddingTop: insets.top + 12, paddingBottom: HERO_FOOT }]}>
             <View style={styles.heroHeader}>
               <View style={{ flex: 1 }}>
                 <Text variant="muted" color={colors.onMediaMuted}>

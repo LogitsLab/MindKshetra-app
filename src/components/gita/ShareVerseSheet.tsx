@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from "react";
-import { Image, Linking, Share, StyleSheet, View } from "react-native";
+import { Linking, Share, StyleSheet, View } from "react-native";
 import * as Sharing from "expo-sharing";
 import { LinearGradient } from "expo-linear-gradient";
 import { Sheet } from "@/components/Sheet";
@@ -8,6 +8,7 @@ import { Button } from "@/components/Button";
 import { BrandMark } from "@/components/BrandMark";
 import { Icon } from "@/components/Icon";
 import { Segmented, Tile, TileGrid } from "@/components/ui";
+import { Painting } from "@/components/Painting";
 import { getApiUrl } from "@/api/client";
 import { eventsApi } from "@/api/endpoints";
 import { useLanguage } from "@/context/LanguageContext";
@@ -142,7 +143,7 @@ export function ShareVerseSheet({
         accessibilityLabel={tr("Share image preview", "साझा छवि का पूर्वावलोकन")}
         style={[styles.preview, { backgroundColor: colors.track }]}
       >
-        <Image source={images.pathMood} style={StyleSheet.absoluteFill} resizeMode="cover" />
+        <Painting source={images.pathMood} />
         <LinearGradient
           colors={["rgba(7,9,15,0.30)", "rgba(7,9,15,0.82)"]}
           style={StyleSheet.absoluteFill}
