@@ -178,21 +178,21 @@ export default function JyotishTab() {
           </Pressable>
         </>
       ) : people != null ? (
-        <PaintingCard image={images.pathAstrology} lamp style={{ marginTop: 16 }} testID="jyotish-start">
-          <Text variant="label" color={colors.brassSoft}>
+        <PaintingCard image={images.pathAstrology} height={420} focus={[0.28, 0.4]} style={{ marginTop: 16 }} testID="jyotish-start">
+          <Text variant="label" color={colors.onPaintingBrass}>
             {tr("Begin with a birth moment", "जन्म के क्षण से आरंभ करें")}
           </Text>
-          <Text variant="title" style={{ marginTop: 4 }}>
+          <Text variant="title" color={colors.onMedia} style={{ marginTop: 4 }}>
             {tr("Your birth chart", "आपकी जन्म कुंडली")}
           </Text>
-          <Text variant="soft" style={{ marginTop: 6 }}>
+          <Text variant="soft" color={colors.onMediaMuted} style={{ marginTop: 6 }}>
             {tr(
               "Add a birth date, time and place once. Your chart, your running period and a short daily reading follow, each ending in a verse.",
               "एक बार जन्म तिथि, समय और स्थान जोड़ें। आपकी कुंडली, चल रही दशा और छोटा दैनिक पठन साथ आएँगे, हर एक श्लोक पर पूरा होगा।"
             )}
           </Text>
           <Button testID="jyotish-add-birth" style={{ marginTop: 16 }} label={tr("Add birth details", "जन्म विवरण जोड़ें")} onPress={() => router.push("/astrology/members/new")} />
-          <Button variant="text" label={tr("Just look, without saving", "बिना सहेजे देखें")} onPress={() => router.push("/astrology/incognito")} />
+          <Button variant="text" onMedia label={tr("Just look, without saving", "बिना सहेजे देखें")} onPress={() => router.push("/astrology/incognito")} />
         </PaintingCard>
       ) : null}
 

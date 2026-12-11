@@ -383,9 +383,7 @@ export default function OnboardingScreen() {
         <Text variant="soft" style={{ marginTop: 10 }}>
           {tr("The Gita begins here, where doubt meets clarity.", "गीता यहीं से शुरू होती है, जहाँ संशय और स्पष्टता मिलते हैं।")}
         </Text>
-        <PaintingCard image={images.krishnaKurukshetra} height={150} style={{ marginTop: 18 }}>
-          <View />
-        </PaintingCard>
+        <PaintingCard image={images.krishnaKurukshetra} height={168} radius={18} focus={[0.5, 0.42]} veil="picture" style={{ marginTop: 20 }} />
         <Bubble image={images.arjunPortrait} who={tr("Arjun", "अर्जुन")} line="सब खिलाफ है माधव" gloss="Everyone is against me, Madhav" />
         <Bubble image={images.madhavPortrait} who={tr("Madhav", "माधव")} line="सब हारेंगे पार्थ" gloss="Everyone will lose, Parth" right />
         <View style={[styles.verse, { backgroundColor: colors.surface, borderColor: colors.line }]}>
