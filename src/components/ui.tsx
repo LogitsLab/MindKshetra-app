@@ -1220,7 +1220,9 @@ const styles = StyleSheet.create({
     justifyContent: "flex-end",
     backgroundColor: mediaOverlay.ground,
   },
-  stretch: { flex: 1 },
+  // Grow only: flex 1 would also shrink to the design height (basis 0) and
+  // clip words that need more room.
+  stretch: { flexGrow: 1 },
   chipRow: { flexDirection: "row", alignItems: "center" },
   chipTap: { minHeight: 44, justifyContent: "center" },
   chip: {
