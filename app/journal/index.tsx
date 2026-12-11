@@ -1,237 +1,297 @@
-import React, { useCallback, useEffect, useState } from "react";
-import {
-  ActivityIndicator,
-  Pressable,
-  StyleSheet,
-  TextInput,
-  View,
-} from "react-native";
-import { Screen } from "@/components/Screen";
-import { KeyboardFormScroll, multilineInputProps } from "@/components/KeyboardForm";
+import React, { useMemo, useState } from "react";
+import { Pressable, StyleSheet, View } from "react-native";
+import { useRouter } from "expo-router";
+import { Page, PageTitle } from "@/components/Page";
 import { Text } from "@/components/Text";
 import { Button } from "@/components/Button";
-import { Panel } from "@/components/Panel";
+import { ConfirmSheet, Sheet } from "@/components/Sheet";
+import { Chip, ChipWrap, ErrorState, Field, IconButton, Note, Skeleton, TextLink } from "@/components/ui";
+import { userApi } from "@/api/endpoints";
 import { useAuth } from "@/context/AuthContext";
 import { useLanguage } from "@/context/LanguageContext";
 import { useTheme } from "@/context/ThemeContext";
-import { userApi } from "@/api/endpoints";
-import { spacing, radii } from "@/theme/tokens";
+import { useFocusRefresh } from "@/hooks/useFocusRefresh";
+import { useNum, useTr } from "@/hooks/useYou";
+import { getJournalDrafts, removeJournalDrafts } from "@/storage/local";
+import { dayShort } from "@/utils/dates";
+import { verseRefFor } from "@/utils/verseRef";
 
-type KindFilter = "all" | "reflection" | "gratitude" | "insight" | "verse";
+/**
+ * Journal (design v3: Journal, JournalEmpty). Private: only the writer reads
+ * it. Members read the account's entries; guests see what this phone keeps
+ * until they sign in.
+ */
+type Filter = "all" | "reflections" | "gratitude" | "insights";
+type Entry = {
+  key: string;
+  id?: string;
+  draftAt?: number;
+  text: string;
+  kind: string;
+  slokaId: number | null;
+  at: string;
+  local: boolean;
+};
 
 export default function JournalScreen() {
-  const { colors } = useTheme();
+  const router = useRouter();
+  const tr = useTr();
+  const num = useNum();
   const { lang } = useLanguage();
-  const { isSignedIn, isAnonymous } = useAuth();
-  const L = lang === "hi" ? "hi" : "en";
-  const [filter, setFilter] = useState<KindFilter>("all");
-  const [entries, setEntries] = useState<
-    Array<{ id: string | number; reflection: string; kind?: string; created_at?: string }>
-  >([]);
-  const [text, setText] = useState("");
-  const [writeKind, setWriteKind] = useState<"reflection" | "gratitude" | "insight">(
-    "reflection"
-  );
-  const [loading, setLoading] = useState(true);
-  const [busy, setBusy] = useState(false);
-  const [loadError, setLoadError] = useState(false);
-  const [saveError, setSaveError] = useState(false);
+  const { colors } = useTheme();
+  const { user, isSignedIn, isAnonymous } = useAuth();
+  const member = isSignedIn && !isAnonymous;
+  const [entries, setEntries] = useState<Entry[] | null>(null);
+  const [failed, setFailed] = useState(false);
+  const [filter, setFilter] = useState<Filter>("all");
+  const [searching, setSearching] = useState(false);
+  const [query, setQuery] = useState("");
+  const [open, setOpen] = useState<Entry | null>(null);
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  const [deleting, setDeleting] = useState(false);
 
-  const load = useCallback(async () => {
-    if (!isSignedIn || isAnonymous) {
-      setLoading(false);
+  const load = async (alive: () => boolean = () => true) => {
+    setFailed(false);
+    const drafts = await getJournalDrafts();
+    const local: Entry[] = drafts.map((d) => ({
+      key: `draft-${d.at}`,
+      draftAt: d.at,
+      text: d.text,
+      kind: d.kind ?? (d.slokaId > 0 ? "verse" : "reflection"),
+      slokaId: d.slokaId > 0 ? d.slokaId : null,
+      at: new Date(d.at).toISOString(),
+      local: true,
+    }));
+    if (!member) {
+      if (alive()) setEntries(local.sort((a, b) => b.at.localeCompare(a.at)));
       return;
     }
-    setLoading(true);
-    setLoadError(false);
     try {
-      const res = await userApi.journal(filter === "all" ? undefined : filter);
-      setEntries(res.entries ?? []);
+      const { entries: rows } = await userApi.journal();
+      if (!alive()) return;
+      const remote: Entry[] = rows.map((r) => ({
+        key: `entry-${r.id}`,
+        id: r.id,
+        text: r.reflection,
+        kind: r.kind ?? (r.sloka_id ? "verse" : "reflection"),
+        slokaId: r.sloka_id,
+        at: r.created_at,
+        local: false,
+      }));
+      setEntries([...local, ...remote].sort((a, b) => b.at.localeCompare(a.at)));
     } catch {
-      setLoadError(true);
-    } finally {
-      setLoading(false);
+      if (!alive()) return;
+      setFailed(true);
+      setEntries(local);
     }
-  }, [isSignedIn, isAnonymous, filter]);
+  };
 
-  useEffect(() => {
-    void load();
-  }, [load]);
+  useFocusRefresh(`journal:${user?.id ?? "none"}`, (alive) => load(alive), { ttlMs: 5_000 });
 
-  async function save() {
-    if (!text.trim()) return;
-    setBusy(true);
-    setSaveError(false);
+  const kindLabel = (e: Entry) => {
+    const ref = e.slokaId ? verseRefFor(e.slokaId) : null;
+    const gita = ref ? tr(`Gita ${ref.chapter}.${ref.verse}`, `गीता ${num(`${ref.chapter}.${ref.verse}`)}`) : null;
+    const kind =
+      e.kind === "gratitude"
+        ? tr("Gratitude", "कृतज्ञता")
+        : e.kind === "insight"
+          ? tr("Insight", "अंतर्दृष्टि")
+          : tr("Reflection", "चिंतन");
+    return [dayShort(e.at, lang), kind, gita, e.local ? tr("on this phone", "इसी फ़ोन पर") : null]
+      .filter(Boolean)
+      .join(" · ");
+  };
+
+  const shown = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    return (entries ?? []).filter((e) => {
+      if (filter === "reflections" && !(e.kind === "verse" || e.kind === "reflection")) return false;
+      if (filter === "gratitude" && e.kind !== "gratitude") return false;
+      if (filter === "insights" && e.kind !== "insight") return false;
+      return !q || e.text.toLowerCase().includes(q);
+    });
+  }, [entries, filter, query]);
+
+  async function removeOpen() {
+    if (!open) return;
+    setDeleting(true);
     try {
-      await userApi.addJournal(text.trim(), { kind: writeKind });
-      setText("");
+      if (open.local && open.draftAt != null) {
+        await removeJournalDrafts((d) => d.at === open.draftAt);
+      } else if (open.id) {
+        await userApi.deleteJournal(open.id);
+      }
+      setConfirmDelete(false);
+      setOpen(null);
       await load();
     } catch {
-      setSaveError(true);
+      setConfirmDelete(false);
     } finally {
-      setBusy(false);
+      setDeleting(false);
     }
   }
 
-  return (
-    <Screen>
-      <KeyboardFormScroll contentContainerStyle={styles.pad} keyboardShouldPersistTaps="handled">
-        <Text variant="display">{L === "hi" ? "जर्नल" : "Journal"}</Text>
-        <Text variant="soft" style={{ marginTop: spacing.sm }}>
-          {L === "hi"
-            ? "निजी चिंतन और कृतज्ञता।"
-            : "Private reflections and gratitude."}
-        </Text>
+  const empty = entries != null && entries.length === 0 && !failed;
 
-        {!isSignedIn || isAnonymous ? (
-          <Text variant="soft" style={{ marginTop: spacing.lg }}>
-            {L === "hi"
-              ? "जर्नल सहेजने के लिए साइन इन करें।"
-              : "Sign in to keep a journal."}
+  return (
+    <Page
+      testID="screen-journal"
+      fallback="/profile"
+      actions={
+        empty ? undefined : (
+          <IconButton
+            icon={searching ? "close" : "search"}
+            label={searching ? tr("Close search", "खोज बंद करें") : tr("Search the journal", "डायरी में खोजें")}
+            onPress={() => {
+              setSearching((s) => !s);
+              setQuery("");
+            }}
+            testID="journal-search"
+          />
+        )
+      }
+      footer={
+        <Button
+          testID="journal-write"
+          label={empty ? tr("Write your first line", "अपनी पहली पंक्ति लिखें") : tr("Write a reflection", "एक चिंतन लिखें")}
+          onPress={() => router.push("/reflect")}
+        />
+      }
+    >
+      <PageTitle>{tr("Journal", "डायरी")}</PageTitle>
+
+      {entries == null ? (
+        <Skeleton lines={5} style={{ marginTop: 20 }} />
+      ) : empty ? (
+        <View style={styles.empty} testID="journal-empty">
+          <Text variant="title">{tr("Nothing written yet", "अभी कुछ नहीं लिखा")}</Text>
+          <Text variant="soft" style={{ marginTop: 8 }}>
+            {tr(
+              "A line after a verse or a sit gathers here. One honest sentence is enough. Only you can read it.",
+              "श्लोक या बैठक के बाद की एक पंक्ति यहाँ जमा होती है। एक सच्चा वाक्य काफ़ी है। इसे केवल आप पढ़ सकते हैं।"
+            )}
           </Text>
-        ) : (
-          <>
-            <View style={styles.chips}>
-              {(["reflection", "gratitude", "insight"] as const).map((k) => (
-                <Pressable
-                  key={k}
-                  accessibilityRole="radio"
-                  accessibilityLabel={k}
-                  accessibilityState={{ selected: writeKind === k }}
-                  onPress={() => setWriteKind(k)}
-                  style={[
-                    styles.chip,
-                    {
-                      borderColor: writeKind === k ? colors.brass : colors.line,
-                      backgroundColor: colors.field,
-                    },
-                  ]}
-                >
-                  <Text variant="muted">{k}</Text>
-                </Pressable>
-              ))}
-            </View>
-            <TextInput
-              value={text}
-              onChangeText={setText}
-              multiline
-              {...multilineInputProps}
-              accessibilityLabel={L === "hi" ? "जर्नल प्रविष्टि" : "Journal entry"}
-              placeholder={L === "hi" ? "आज की पंक्ति…" : "An honest line…"}
-              placeholderTextColor={colors.textMuted}
-              style={[
-                styles.input,
-                {
-                  color: colors.text,
-                  borderColor: colors.line,
-                  backgroundColor: colors.field,
-                },
-              ]}
+          {!member ? (
+            <TextLink
+              label={tr("Keep it on every device with an account", "खाते से इसे हर डिवाइस पर रखें")}
+              onPress={() => router.push("/sign-in")}
             />
-            {saveError ? (
-              <Text
-                accessibilityRole="alert"
-                variant="soft"
-                color={colors.danger}
-                style={{ marginTop: spacing.sm }}
+          ) : null}
+        </View>
+      ) : (
+        <>
+          <Note icon="lock" style={{ marginTop: 6 }}>
+            {tr("Private. Only you can read this.", "निजी। इसे केवल आप पढ़ सकते हैं।")}
+          </Note>
+          {searching ? (
+            <Field
+              testID="journal-search-input"
+              autoFocus
+              value={query}
+              onChangeText={setQuery}
+              placeholder={tr("Search what you wrote", "जो लिखा, उसमें खोजें")}
+              icon="search"
+              style={{ marginTop: 12 }}
+            />
+          ) : null}
+          <ChipWrap style={{ marginTop: 14 }}>
+            {(
+              [
+                ["all", tr("All", "सब")],
+                ["reflections", tr("Reflections", "चिंतन")],
+                ["gratitude", tr("Gratitude", "कृतज्ञता")],
+                ["insights", tr("Insights", "अंतर्दृष्टि")],
+              ] as [Filter, string][]
+            ).map(([value, label]) => (
+              <Chip key={value} label={label} selected={filter === value} onPress={() => setFilter(value)} />
+            ))}
+          </ChipWrap>
+          {failed ? (
+            <ErrorState
+              title={tr("Couldn’t load the journal", "डायरी लोड नहीं हो सकी")}
+              body={tr("Check your connection and try again.", "कनेक्शन देखें और फिर कोशिश करें।")}
+              retryLabel={tr("Try again", "फिर कोशिश करें")}
+              onRetry={() => void load()}
+            />
+          ) : null}
+          <View style={{ marginTop: 14, gap: 10 }}>
+            {shown.map((e) => (
+              <Pressable
+                key={e.key}
+                testID="journal-entry"
+                accessibilityRole="button"
+                onPress={() => setOpen(e)}
+                style={({ pressed }) => [
+                  styles.entry,
+                  { backgroundColor: colors.surface, borderColor: colors.line, opacity: pressed ? 0.85 : 1 },
+                ]}
               >
-                {L === "hi"
-                  ? "प्रविष्टि सहेजी नहीं गई। कनेक्शन जाँचें और फिर कोशिश करें।"
-                  : "Entry was not saved. Check your connection and retry."}
+                <Text variant="muted">{kindLabel(e)}</Text>
+                <Text variant="body" numberOfLines={4} style={{ marginTop: 6 }}>
+                  {e.text}
+                </Text>
+              </Pressable>
+            ))}
+            {shown.length === 0 && !failed ? (
+              <Text variant="muted" style={{ textAlign: "center", marginTop: 12 }}>
+                {tr("Nothing here matches.", "यहाँ कुछ मेल नहीं खाता।")}
               </Text>
             ) : null}
-            <Button
-              label={L === "hi" ? "सहेजें" : "Save entry"}
-              loading={busy}
-              onPress={() => void save()}
-              style={{ marginTop: spacing.md }}
-            />
-
-            <View style={[styles.chips, { marginTop: spacing.xl }]}>
-              {(["all", "reflection", "gratitude", "insight", "verse"] as KindFilter[]).map(
-                (k) => (
-                  <Pressable
-                    key={k}
-                    accessibilityRole="radio"
-                    accessibilityLabel={k}
-                    accessibilityState={{ selected: filter === k }}
-                    onPress={() => setFilter(k)}
-                    style={[
-                      styles.chip,
-                      {
-                        borderColor: filter === k ? colors.brass : colors.line,
-                        backgroundColor: colors.field,
-                      },
-                    ]}
-                  >
-                    <Text variant="muted">{k}</Text>
-                  </Pressable>
+          </View>
+          <Note center style={{ marginTop: 20 }}>
+            {member
+              ? tr(
+                  "Download everything you have written from Settings, any time.",
+                  "जो कुछ लिखा है, सब सेटिंग्स से कभी भी डाउनलोड करें।"
                 )
-              )}
-            </View>
+              : tr(
+                  "These lines live on this phone until you sign in; then they join your account.",
+                  "ये पंक्तियाँ साइन इन तक इसी फ़ोन पर रहती हैं; फिर आपके खाते में जुड़ जाती हैं।"
+                )}
+          </Note>
+        </>
+      )}
 
-            {loading ? (
-              <ActivityIndicator color={colors.brass} style={{ marginTop: spacing.lg }} />
-            ) : (
-              <View style={{ marginTop: spacing.md, gap: spacing.sm }}>
-                {loadError ? (
-                  <View accessibilityRole="alert">
-                    <Text variant="soft" color={colors.danger}>
-                      {L === "hi"
-                        ? "जर्नल लोड नहीं हुआ। नीचे पिछली प्रविष्टियाँ दिख सकती हैं।"
-                        : "Journal could not refresh. Earlier entries may still appear below."}
-                    </Text>
-                    <Pressable
-                      accessibilityRole="button"
-                      accessibilityLabel={L === "hi" ? "फिर लोड करें" : "Retry loading"}
-                      onPress={() => void load()}
-                      style={{ marginTop: spacing.xs }}
-                    >
-                      <Text color={colors.brassSoft}>
-                        {L === "hi" ? "फिर कोशिश करें" : "Retry"}
-                      </Text>
-                    </Pressable>
-                  </View>
-                ) : null}
-                {entries.map((e) => (
-                  <Panel key={String(e.id)}>
-                    <Text variant="eyebrow">{e.kind ?? "entry"}</Text>
-                    <Text variant="soft" style={{ marginTop: spacing.sm }}>
-                      {e.reflection}
-                    </Text>
-                  </Panel>
-                ))}
-                {!entries.length ? (
-                  <Text variant="muted">
-                    {L === "hi" ? "अभी खाली।" : "No entries yet."}
-                  </Text>
-                ) : null}
-              </View>
-            )}
+      <Sheet visible={open != null && !confirmDelete} onClose={() => setOpen(null)} meta={open ? kindLabel(open) : undefined}>
+        {open ? (
+          <>
+            <Text variant="body">{open.text}</Text>
+            <View style={{ gap: 10, marginTop: 20 }}>
+              {open.slokaId ? (
+                <Button
+                  variant="secondary"
+                  icon="book"
+                  label={tr("Open the verse", "श्लोक खोलें")}
+                  onPress={() => {
+                    const id = open.slokaId;
+                    setOpen(null);
+                    router.push(`/sloka/${id}`);
+                  }}
+                />
+              ) : null}
+              <Button
+                variant="danger"
+                icon="trash"
+                label={tr("Delete this entry", "यह प्रविष्टि हटाएँ")}
+                onPress={() => setConfirmDelete(true)}
+              />
+            </View>
           </>
-        )}
-      </KeyboardFormScroll>
-    </Screen>
+        ) : null}
+      </Sheet>
+      <ConfirmSheet
+        visible={confirmDelete}
+        onClose={() => setConfirmDelete(false)}
+        title={tr("Delete this entry?", "यह प्रविष्टि हटाएँ?")}
+        body={tr("It can’t be brought back.", "इसे वापस नहीं लाया जा सकता।")}
+        confirm={{ label: tr("Delete", "हटाएँ"), danger: true, loading: deleting, onPress: () => void removeOpen() }}
+        cancelLabel={tr("Keep it", "रहने दें")}
+      />
+    </Page>
   );
 }
 
 const styles = StyleSheet.create({
-  pad: { padding: spacing.lg, paddingBottom: spacing.xxl },
-  chips: { flexDirection: "row", flexWrap: "wrap", gap: 8, marginTop: spacing.lg },
-  chip: {
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-    borderRadius: radii.sm,
-    borderWidth: StyleSheet.hairlineWidth * 2,
-  },
-  input: {
-    marginTop: spacing.md,
-    minHeight: 100,
-    borderWidth: StyleSheet.hairlineWidth * 2,
-    borderRadius: radii.md,
-    padding: spacing.md,
-    textAlignVertical: "top",
-    fontFamily: "Sora_400Regular",
-    fontSize: 16,
-  },
+  empty: { marginTop: 32 },
+  entry: { borderWidth: 1, borderRadius: 20, paddingVertical: 14, paddingHorizontal: 16 },
 });

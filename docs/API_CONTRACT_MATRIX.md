@@ -24,6 +24,7 @@ All app requests use `src/api/client.ts`; bearer auth is attached centrally,
 | `/api/meditation/*` | GET/POST | Optional | Bundled program + local progress | Meditation |
 | `/api/journeys`, `/:id/run`, `/merge` | GET/POST | Optional | Bundled catalog + local run | Paths |
 | `/api/panchang`, `/calendar` | GET | No | Visible retry | Panchang |
+| `/api/astrology/ingresses` | GET | No | Section hidden | Transits ("Coming up") |
 | `/api/chat`, `/api/chat/sessions`, `/merge` | SSE/GET/POST | Optional | Local session; no cross-account reuse | Madhav |
 | `/api/astrology/health`, `/geocode`, `/compute` | GET/POST | Optional | Incognito chart session | Astrology |
 | `/api/astrology/members/*` | GET/POST/DELETE | Yes | Not available | Saved members |

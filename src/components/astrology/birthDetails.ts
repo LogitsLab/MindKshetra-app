@@ -14,6 +14,37 @@ export type GeoPlace = {
   utcOffsetMinutes?: number;
 };
 
+/**
+ * "Roughly when?" under "Not sure or unknown". Each part of the day is a
+ * 4-hour block: the server draws the chart for its middle and checks every
+ * reading across the whole block. "around" means ±30 minutes of `aroundTob`.
+ */
+export type RoughTime =
+  | "after_midnight"
+  | "early_morning"
+  | "morning"
+  | "afternoon"
+  | "evening"
+  | "night"
+  | "around"
+  | "none";
+
+export const PARTS_OF_DAY: Array<{
+  id: Exclude<RoughTime, "around" | "none">;
+  middle: string;
+  en: string;
+  hi: string;
+}> = [
+  { id: "after_midnight", middle: "02:00", en: "After midnight · 12–4", hi: "आधी रात के बाद · 12–4" },
+  { id: "early_morning", middle: "06:00", en: "Early morning · 4–8", hi: "तड़के · 4–8" },
+  { id: "morning", middle: "10:00", en: "Morning · 8–12", hi: "सुबह · 8–12" },
+  { id: "afternoon", middle: "14:00", en: "Afternoon · 12–4", hi: "दोपहर · 12–4" },
+  { id: "evening", middle: "18:00", en: "Evening · 4–8", hi: "शाम · 4–8" },
+  { id: "night", middle: "22:00", en: "Night · 8–12", hi: "रात · 8–12" },
+];
+export const PART_HALF_MINUTES = 120;
+export const AROUND_HALF_MINUTES = 30;
+
 export type BirthDetails = {
   /** YYYY-MM-DD, or null until a date is chosen. */
   dob: string | null;
@@ -23,6 +54,10 @@ export type BirthDetails = {
    */
   tob: string;
   tobUnknown: boolean;
+  /** Only read while tobUnknown is on. */
+  rough?: RoughTime;
+  /** HH:MM for rough === "around". */
+  aroundTob?: string;
   place: GeoPlace | null;
 };
 
@@ -32,8 +67,30 @@ export const emptyBirthDetails: BirthDetails = {
   dob: null,
   tob: DEFAULT_TOB,
   tobUnknown: false,
+  rough: "none",
+  aroundTob: DEFAULT_TOB,
   place: null,
 };
+
+/** The approx window ("Not sure" + roughly when), or null for exact / unknown. */
+export function roughWindow(
+  details: Pick<BirthDetails, "tobUnknown" | "rough" | "aroundTob">
+): { middle: string; halfMinutes: number } | null {
+  if (!details.tobUnknown) return null;
+  const part = PARTS_OF_DAY.find((p) => p.id === details.rough);
+  if (part) return { middle: part.middle, halfMinutes: PART_HALF_MINUTES };
+  if (details.rough === "around" && details.aroundTob && TOB_RE.test(details.aroundTob)) {
+    return { middle: details.aroundTob, halfMinutes: AROUND_HALF_MINUTES };
+  }
+  return null;
+}
+
+/** "HH:MM" shifted by minutes, wrapping round midnight. */
+export function shiftTob(hhmm: string, minutes: number): string {
+  const [h, m] = hhmm.split(":").map(Number);
+  const total = (((h * 60 + m + minutes) % 1440) + 1440) % 1440;
+  return `${pad2(Math.floor(total / 60))}:${pad2(total % 60)}`;
+}
 
 const DOB_RE = /^\d{4}-\d{2}-\d{2}$/;
 const TOB_RE = /^\d{2}:\d{2}$/;
@@ -60,10 +117,13 @@ export function birthPayloadFromDetails(
   if (!isCompleteBirthDetails(details) || !details.place || !details.dob) {
     return null;
   }
+  const approx = roughWindow(details);
   return {
     dob: details.dob,
-    tob: details.tobUnknown ? null : details.tob,
+    tob: !details.tobUnknown ? details.tob : approx ? approx.middle : null,
     tobUnknown: details.tobUnknown,
+    tobPrecision: !details.tobUnknown ? "exact" : approx ? "approx" : "unknown",
+    ...(approx ? { tobWindowMinutes: approx.halfMinutes } : {}),
     placeLabel: details.place.label,
     lat: details.place.lat,
     lng: details.place.lng,

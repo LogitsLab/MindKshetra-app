@@ -1,13 +1,16 @@
 import React from "react";
 import { Pressable, StyleSheet, View, type ViewStyle } from "react-native";
 import { useRouter } from "expo-router";
-import Svg, { Path } from "react-native-svg";
 import { BrandNavLabel } from "@/components/BrandWordmark";
 import { BrandMark } from "@/components/BrandMark";
 import { Text } from "@/components/Text";
 import { useLanguage } from "@/context/LanguageContext";
 import { useTheme } from "@/context/ThemeContext";
-import { radii, spacing } from "@/theme/tokens";
+import { Icon } from "@/components/Icon";
+import { Avatar } from "@/components/ui";
+import { FluteSwitch } from "@/components/FluteSwitch";
+import { useYou } from "@/hooks/useYou";
+import { spacing } from "@/theme/tokens";
 
 /** Stack `headerRight` lockup — mark + name, once (credit lives on Home/boot). */
 export function HeaderBrandRight() {
@@ -38,22 +41,27 @@ export function BackButton({ fallback = "/(tabs)/home" }: { fallback?: string })
       style={({ pressed }) => [
         styles.back,
         {
-          borderColor: colors.line,
-          backgroundColor: colors.panel,
+          backgroundColor: colors.raised,
           opacity: pressed ? 0.85 : 1,
         },
       ]}
     >
-      <Svg width={18} height={18} viewBox="0 0 24 24" fill="none">
-        <Path
-          d="M15 6l-6 6 6 6"
-          stroke={colors.brassSoft}
-          strokeWidth={2}
-          strokeLinecap="round"
-          strokeLinejoin="round"
-        />
-      </Svg>
+      <Icon name="chevronLeft" size={20} color={colors.text} />
     </Pressable>
+  );
+}
+
+/**
+ * Top right of every tab root: the background flute's switch, then You
+ * (design: Sound › A, App).
+ */
+export function YouActions({ initial, onMedia = false }: { initial: string; onMedia?: boolean }) {
+  const router = useRouter();
+  return (
+    <View style={styles.you}>
+      <FluteSwitch onMedia={onMedia} />
+      <Avatar testID="you-avatar" initial={initial} onMedia={onMedia} onPress={() => router.push("/profile")} />
+    </View>
   );
 }
 
@@ -66,8 +74,10 @@ type ScreenHeaderProps = {
   backFallback?: string;
   /** Left slot when not using title (e.g. brand mark) */
   leading?: React.ReactNode;
-  /** MindKshetra by LogitsLab — on by default for every screen. */
+  /** The wordmark lockup at right (off by default in design v3). */
   showBrand?: boolean;
+  /** Tab roots: "You" is the avatar at top right. */
+  you?: boolean;
   style?: ViewStyle;
 };
 
@@ -80,10 +90,13 @@ export function ScreenHeader({
   showBack = false,
   backFallback,
   leading,
-  showBrand = true,
+  showBrand = false,
+  you = false,
   style,
 }: ScreenHeaderProps) {
   const { colors } = useTheme();
+  const router = useRouter();
+  const { initial } = useYou();
 
   return (
     <View style={[styles.row, style]}>
@@ -122,7 +135,11 @@ export function ScreenHeader({
           </View>
         ) : null}
       </View>
-      {showBrand ? <HeaderBrandRight /> : null}
+      {you ? (
+        <YouActions initial={initial} />
+      ) : showBrand ? (
+        <HeaderBrandRight />
+      ) : null}
     </View>
   );
 }
@@ -136,6 +153,12 @@ const styles = StyleSheet.create({
     marginTop: spacing.sm,
     marginBottom: spacing.sm,
     minHeight: 44,
+  },
+  you: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    flexShrink: 0,
   },
   brandRight: {
     flexDirection: "row",
@@ -153,19 +176,12 @@ const styles = StyleSheet.create({
     flex: 1,
     minWidth: 0,
   },
-  title: {
-    fontSize: 28,
-    lineHeight: 34,
-  },
-  titleNested: {
-    fontSize: 20,
-    lineHeight: 26,
-  },
+  title: {},
+  titleNested: {},
   back: {
-    width: 40,
-    height: 40,
-    borderRadius: radii.md,
-    borderWidth: StyleSheet.hairlineWidth * 2,
+    width: 44,
+    height: 44,
+    borderRadius: 22,
     alignItems: "center",
     justifyContent: "center",
   },

@@ -34,9 +34,9 @@ export function Panel({
         styles.base,
         {
           backgroundColor: blur && Platform.OS === "ios" ? "transparent" : fill,
-          borderColor: colors.line,
+          borderColor: colors.cardEdge,
         },
-        padded && { padding: spacing.md },
+        padded && { padding: spacing.md + 2 },
         style,
       ]}
     >
@@ -49,7 +49,7 @@ export function Panel({
       <BlurView
         intensity={mode === "dark" ? 28 : 40}
         tint={mode === "dark" ? "dark" : "light"}
-        style={[styles.blurWrap, { borderColor: colors.line }, style]}
+        style={[styles.blurWrap, { borderColor: colors.cardEdge }, style]}
       >
         <View style={[padded && { padding: spacing.md }]}>{children}</View>
       </BlurView>
@@ -65,13 +65,13 @@ export function Glass(props: Omit<Props, "blur">) {
 
 const styles = StyleSheet.create({
   base: {
-    borderRadius: radii.lg,
-    borderWidth: StyleSheet.hairlineWidth * 2,
+    borderRadius: radii.xl,
+    borderWidth: 1,
     overflow: "hidden",
   },
   blurWrap: {
-    borderRadius: radii.lg,
-    borderWidth: StyleSheet.hairlineWidth * 2,
+    borderRadius: radii.xl,
+    borderWidth: 1,
     overflow: "hidden",
   },
 });

@@ -1,5 +1,5 @@
 appId: app.mindkshetra.mobile
-name: Onboarding guest reaches Home
+name: Onboarding as a guest lands on Today
 tags:
   - core
 ---
@@ -8,6 +8,11 @@ tags:
 - runFlow:
     file: ../helpers/wait-for-app.yaml
 - runFlow:
+    when:
+      visible:
+        id: onboarding-continue
     file: ../helpers/complete-onboarding.yaml
 - assertVisible:
     id: screen-home
+- assertVisible:
+    id: home-begin-practice

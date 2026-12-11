@@ -1,5 +1,5 @@
 appId: app.mindkshetra.mobile
-name: Explore chapter to verse
+name: Gita chapter to verse, then Ask Madhav about it
 tags:
   - core
 ---
@@ -12,30 +12,31 @@ tags:
         id: onboarding-continue
     file: ../helpers/complete-onboarding.yaml
 - tapOn:
-    id: tab-path
-- tapOn:
-    id: home-path-explore
+    id: tab-gita
 - assertVisible:
     id: screen-explore
+- scrollUntilVisible:
+    element:
+      id: explore-chapter-1
+    direction: DOWN
+    timeout: 10000
 - tapOn:
     id: explore-chapter-1
 - assertVisible:
     id: screen-chapter
 - extendedWaitUntil:
     visible:
-      id: verse-card
+      id: chapter-verse-1
     timeout: 20000
 - tapOn:
-    id: verse-card
+    id: chapter-verse-1
 - assertVisible:
     id: screen-sloka
-- tapOn:
-    id: sloka-narration
-- assertVisible:
-    id: sloka-narration
 - tapOn:
     id: sloka-ask-madhav
 - assertVisible:
     id: screen-madhav
 - tapOn:
     id: madhav-close
+- assertVisible:
+    id: screen-sloka

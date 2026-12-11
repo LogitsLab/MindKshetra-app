@@ -467,7 +467,7 @@ const styles = StyleSheet.create({
   },
   pathBody: {
     marginTop: 3,
-    fontSize: 12,
-    lineHeight: 16,
+    fontSize: 13,
+    lineHeight: 18,
   },
 });

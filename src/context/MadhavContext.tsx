@@ -10,12 +10,29 @@ type MadhavContextValue = {
   /** True after an explicit clear — skips auto-attach of a self chart. */
   chartExplicitlyCleared: boolean;
   setVerseContext: (slokaId: number | null) => void;
+  /**
+   * The verse a long press on the Ask Madhav badge should ask about when the
+   * screen showing it is a tab (Today), set on focus and cleared on blur. It
+   * never grounds a chat by itself, so a blur can't drop what Madhav is about
+   * to read.
+   */
+  badgeVerseId: number | null;
+  setBadgeVerse: (slokaId: number | null) => void;
+  /**
+   * For a fresh conversation from the badge: drop verse grounding left over
+   * from an earlier ask, keeping only the verse screen that is mounted now.
+   */
+  resetVerseToScreen: () => void;
   setChartSession: (id: string | null, birth?: Record<string, unknown> | null, label?: string) => void;
   /** Quiet chart grounding (no pending prompt). */
   attachMemberChart: (memberId: string, label?: string) => void;
   clearChartGrounding: () => void;
   ask: (prompt: string) => void;
   askAboutVerse: (slokaId: number, prompt?: string) => void;
+  /** Bring a verse into a new conversation without sending anything. */
+  attachVerse: (slokaId: number) => void;
+  /** Take the verse back out of the conversation. */
+  clearVerseGrounding: () => void;
   askAboutChart: (memberId: string, prompt?: string, label?: string) => void;
   clearPending: () => void;
   streaming: boolean;
@@ -33,6 +50,17 @@ export function MadhavProvider({ children }: { children: React.ReactNode }) {
     null
   );
   const [slokaId, setSlokaId] = useState<number | null>(null);
+  const [badgeVerseId, setBadgeVerseId] = useState<number | null>(null);
+  // The verse screen currently mounted (setVerseContext), as distinct from a
+  // verse asked about once (askAboutVerse), which shouldn't outlive its chat.
+  const [screenVerseId, setScreenVerseId] = useState<number | null>(null);
+  const setBadgeVerse = useCallback((id: number | null) => setBadgeVerseId(id), []);
+  const resetVerseToScreen = useCallback(() => {
+    setSlokaId(screenVerseId);
+    setContextLabel((prev) =>
+      screenVerseId != null ? `Verse ${screenVerseId}` : prev?.startsWith("Verse ") ? null : prev
+    );
+  }, [screenVerseId]);
   const [chartExplicitlyCleared, setChartExplicitlyCleared] = useState(false);
   const [streaming, setStreaming] = useState(false);
 
@@ -42,6 +70,7 @@ export function MadhavProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const setVerseContext = useCallback((id: number | null) => {
+    setScreenVerseId(id);
     setSlokaId(id);
     if (id != null) {
       setMemberId(null);
@@ -96,6 +125,20 @@ export function MadhavProvider({ children }: { children: React.ReactNode }) {
     setPendingPrompt(prompt ?? `Please reflect on verse id ${id} from the Gita.`);
   }, []);
 
+  const attachVerse = useCallback((id: number) => {
+    setSlokaId(id);
+    setMemberId(null);
+    setChartSessionId(null);
+    setBirthPayload(null);
+    setChartExplicitlyCleared(false);
+    setContextLabel(`Verse ${id}`);
+  }, []);
+
+  const clearVerseGrounding = useCallback(() => {
+    setSlokaId(null);
+    setContextLabel((prev) => (prev?.startsWith("Verse ") ? null : prev));
+  }, []);
+
   const askAboutChart = useCallback((id: string, prompt?: string, label?: string) => {
     setMemberId(id);
     setChartSessionId(null);
@@ -118,11 +161,16 @@ export function MadhavProvider({ children }: { children: React.ReactNode }) {
       slokaId,
       chartExplicitlyCleared,
       setVerseContext,
+      badgeVerseId,
+      setBadgeVerse,
+      resetVerseToScreen,
       setChartSession,
       attachMemberChart,
       clearChartGrounding,
       ask,
       askAboutVerse,
+      attachVerse,
+      clearVerseGrounding,
       askAboutChart,
       clearPending,
       streaming,
@@ -137,11 +185,16 @@ export function MadhavProvider({ children }: { children: React.ReactNode }) {
       slokaId,
       chartExplicitlyCleared,
       setVerseContext,
+      badgeVerseId,
+      setBadgeVerse,
+      resetVerseToScreen,
       setChartSession,
       attachMemberChart,
       clearChartGrounding,
       ask,
       askAboutVerse,
+      attachVerse,
+      clearVerseGrounding,
       askAboutChart,
       clearPending,
       streaming,

@@ -126,3 +126,25 @@ export function formatWordMeaningsInline(
     .map(([word, meaning]) => `${word}—${meaning}`)
     .join("; ");
 }
+
+/** The first pāda of a verse, ending in a danda ("योगस्थः कुरु कर्माणि …।"). */
+export function firstPada(devanagari: string | null | undefined): string {
+  const lines = splitVerseLines(devanagari ?? "");
+  return lines.length ? `${lines[0]}।` : "";
+}
+
+/**
+ * A one-line gloss for lists: the plain-words paraphrase where one exists,
+ * otherwise the translation's first sentence.
+ */
+export function verseGloss(
+  sloka: { chapter: number; verse_number: number; english_translation?: string; hindi_translation?: string },
+  lang: "en" | "hi",
+  plain?: string
+): string {
+  if (plain && plain.trim()) return plain.trim();
+  const text = (lang === "hi" ? sloka.hindi_translation : sloka.english_translation) ?? "";
+  const cleaned = text.replace(/^[^A-Za-zऀ-ॿ]*/, "").replace(/\s+/g, " ").trim();
+  const sentence = cleaned.match(/^.*?[.!?।](\s|$)/)?.[0]?.trim();
+  return sentence && sentence.length > 24 ? sentence : cleaned;
+}

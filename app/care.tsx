@@ -1,126 +1,115 @@
 import React from "react";
-import { Linking, ScrollView, StyleSheet, View } from "react-native";
+import { Linking, StyleSheet, View } from "react-native";
 import { siteUrl } from "@/api/client";
-import { Button } from "@/components/Button";
-import { PageHero } from "@/components/PageHero";
-import { Panel } from "@/components/Panel";
-import { Rise } from "@/components/Rise";
-import { Screen } from "@/components/Screen";
+import { Page, PageTitle } from "@/components/Page";
 import { Text } from "@/components/Text";
-import { useLanguage } from "@/context/LanguageContext";
+import { Button } from "@/components/Button";
+import { Card, Group, IconButton, SectionHeading, TextLink } from "@/components/ui";
 import { useTheme } from "@/context/ThemeContext";
-import { CARE_RESOURCES } from "@/data/community";
-import { images } from "@/theme/assets";
-import { spacing } from "@/theme/tokens";
+import { useTr } from "@/hooks/useYou";
 
+/**
+ * Care and helplines (design v3: Care). Human help first, plainly. The flute
+ * never plays here, and nothing on this screen asks for anything.
+ */
 const CARE_WEB = siteUrl("/care");
 
-export default function CareScreen() {
-  const { colors } = useTheme();
-  const { t } = useLanguage();
+const call = (number: string) => void Linking.openURL(`tel:${number}`).catch(() => undefined);
 
-  function resourceDetail(id: (typeof CARE_RESOURCES)[number]["id"]) {
-    if (id === "tele-manas") return t("careTeleManasDetail");
-    if (id === "icall") return t("careICallDetail");
-    return t("careVandrevalaDetail");
-  }
+export default function CareScreen() {
+  const tr = useTr();
+  const { colors } = useTheme();
+
+  const helpline = (name: string, line: string, number: string, label: string, testID: string) => (
+    <View style={styles.row} testID={testID}>
+      <View style={{ flex: 1, minWidth: 0 }}>
+        <Text variant="body">{name}</Text>
+        <Text variant="muted">{line}</Text>
+      </View>
+      <IconButton icon="phone" label={label} onPress={() => call(number)} />
+    </View>
+  );
 
   return (
-    <Screen atmosphere="soft" padded={false} edges={["left", "right"]}>
-      <ScrollView
-        contentContainerStyle={styles.content}
-        showsVerticalScrollIndicator={false}
-      >
-        <Rise>
-          <PageHero
-            fullBleed
-            backFallback="/(tabs)/home"
-            image={images.pathMood}
-            eyebrow={t("careEyebrow")}
-            title={t("homeBlockCareTitle")}
-            intro={t("careHeroBody")}
-          />
-        </Rise>
+    <Page testID="screen-care" fallback="/profile">
+      <PageTitle>{tr("Care", "देखभाल")}</PageTitle>
 
-        <Rise delay={40} style={styles.section}>
-          <Panel strong style={{ borderColor: colors.danger }}>
-            <Text variant="title" color={colors.danger} style={styles.panelTitle}>
-              {t("careImmediateTitle")}
-            </Text>
-            <Text variant="soft">{t("careImmediateBody")}</Text>
-          </Panel>
-        </Rise>
+      <SectionHeading title={tr("Human help, right now", "मानवीय सहायता, अभी")} />
+      <Text variant="soft">
+        {tr(
+          "Madhav is a companion for reflection, not a therapist. These are people trained to help.",
+          "माधव चिंतन का साथी है, चिकित्सक नहीं। ये प्रशिक्षित लोग हैं जो मदद कर सकते हैं।"
+        )}
+      </Text>
 
-        <Rise delay={80} style={styles.section}>
-          <Text variant="title">{t("careIndiaTitle")}</Text>
-          <Text variant="muted" style={styles.sectionIntro}>
-            {t("careIndiaBody")}
-          </Text>
-          <View style={styles.resourceList}>
-            {CARE_RESOURCES.map((resource) => (
-              <Panel key={resource.id}>
-                <Text variant="title" style={styles.resourceName}>
-                  {resource.name}
-                </Text>
-                <Text variant="muted">{resourceDetail(resource.id)}</Text>
-                <Text color={colors.brassSoft} style={styles.phone}>
-                  {resource.phone}
-                </Text>
-                <View style={styles.button}>
-                  <Button
-                    label={`${t("careCall")} ${resource.name}`}
-                    onPress={() => void Linking.openURL(resource.phoneUrl)}
-                  />
-                </View>
-              </Panel>
-            ))}
-          </View>
-        </Rise>
+      <View style={[styles.urgent, { backgroundColor: colors.dangerBg }]}>
+        <Text variant="body" color={colors.danger}>
+          {tr("If danger is immediate", "यदि ख़तरा तत्काल है")}
+        </Text>
+        <Text variant="soft" style={{ marginTop: 4 }}>
+          {tr(
+            "Call 112, India’s emergency number, or go to the nearest hospital.",
+            "112 पर कॉल करें, भारत का आपातकालीन नंबर, या सबसे पास के अस्पताल जाएँ।"
+          )}
+        </Text>
+        <Button
+          testID="care-call-112"
+          variant="secondary"
+          icon="phone"
+          style={{ marginTop: 14 }}
+          label={tr("Call 112", "112 पर कॉल करें")}
+          onPress={() => call("112")}
+        />
+      </View>
 
-        <Rise delay={120} style={styles.section}>
-          <Panel>
-            <Text variant="muted">{t("carePrivacyNote")}</Text>
-            <View style={styles.button}>
-              <Button
-                label={t("careMoreResources")}
-                variant="ghost"
-                onPress={() => void Linking.openURL(CARE_WEB)}
-              />
-            </View>
-          </Panel>
-        </Rise>
-      </ScrollView>
-    </Screen>
+      <SectionHeading title={tr("Helplines in India", "भारत में हेल्पलाइन")} />
+      <Card lamp>
+        <Text variant="title">{tr("Tele-MANAS", "टेली-मानस")}</Text>
+        <Text variant="soft" style={{ marginTop: 4 }}>
+          {tr("Government mental-health support · 24×7 · free", "सरकारी मानसिक स्वास्थ्य सहायता · २४×७ · निःशुल्क")}
+        </Text>
+        <Button
+          testID="care-call-telemanas"
+          icon="phone"
+          style={{ marginTop: 16 }}
+          label={tr("Call 14416", "14416 पर कॉल करें")}
+          onPress={() => call("14416")}
+        />
+      </Card>
+      <Group style={{ marginTop: 12 }}>
+        {helpline(
+          tr("iCALL", "आईकॉल"),
+          tr("9152987821 · counselling · Mon–Sat, 10:00–20:00", "9152987821 · परामर्श · सोम–शनि, १०:००–२०:००"),
+          "9152987821",
+          tr("Call iCALL", "आईकॉल को कॉल करें"),
+          "care-icall"
+        )}
+        {helpline(
+          tr("Vandrevala Foundation", "वंद्रेवाला फ़ाउंडेशन"),
+          tr("9999666555 · crisis support · 24×7 · call or WhatsApp", "9999666555 · संकट सहायता · २४×७ · कॉल या व्हाट्सऐप"),
+          "9999666555",
+          tr("Call Vandrevala Foundation", "वंद्रेवाला फ़ाउंडेशन को कॉल करें"),
+          "care-vandrevala"
+        )}
+      </Group>
+      <TextLink
+        testID="care-more"
+        style={{ marginTop: 12 }}
+        label={tr("Open more care resources", "और सहायता संसाधन खोलें")}
+        onPress={() => void Linking.openURL(CARE_WEB)}
+      />
+    </Page>
   );
 }
 
 const styles = StyleSheet.create({
-  content: {
-    paddingHorizontal: spacing.md,
-    paddingBottom: spacing.xxl,
-  },
-  section: {
-    marginTop: spacing.lg,
-  },
-  panelTitle: {
-    fontSize: 20,
-    marginBottom: spacing.xs,
-  },
-  sectionIntro: {
-    marginTop: spacing.xs,
-  },
-  resourceList: {
-    gap: spacing.sm,
-    marginTop: spacing.md,
-  },
-  resourceName: {
-    fontSize: 18,
-  },
-  phone: {
-    marginTop: spacing.sm,
-    fontFamily: "Sora_600SemiBold",
-  },
-  button: {
-    marginTop: spacing.md,
+  urgent: { marginTop: 20, borderRadius: 20, padding: 18 },
+  row: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+    minHeight: 72,
+    paddingHorizontal: 16,
+    paddingVertical: 12,
   },
 });
