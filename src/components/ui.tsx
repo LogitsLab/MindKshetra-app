@@ -851,6 +851,7 @@ export function PaintingCard({
   radius = 24,
   veil = "words",
   padding = 20,
+  stretch,
   children,
   onPress,
   style,
@@ -864,6 +865,8 @@ export function PaintingCard({
   /** words: darker at the foot, where the words sit. picture: no words. */
   veil?: "words" | "picture";
   padding?: number;
+  /** Fill the parent's height, so cards side by side end level (TileGrid). */
+  stretch?: boolean;
   children?: ReactNode;
   onPress?: () => void;
   style?: StyleProp<ViewStyle>;
@@ -874,7 +877,7 @@ export function PaintingCard({
   const body = (
     <View
       testID={onPress ? undefined : testID}
-      style={[styles.paintingCard, { minHeight: height, borderRadius: radius }, style]}
+      style={[styles.paintingCard, { minHeight: height, borderRadius: radius }, stretch && styles.stretch, style]}
     >
       <Painting source={image} focus={focus} />
       <LinearGradient pointerEvents="none" colors={v.colors} locations={v.locations} style={StyleSheet.absoluteFill} />
@@ -883,8 +886,14 @@ export function PaintingCard({
   );
   if (!onPress) return body;
   return (
-    <Pressable testID={testID} accessibilityRole="button" accessibilityLabel={accessibilityLabel} onPress={onPress}>
-      {({ pressed }) => <View style={{ opacity: pressed ? 0.92 : 1 }}>{body}</View>}
+    <Pressable
+      testID={testID}
+      accessibilityRole="button"
+      accessibilityLabel={accessibilityLabel}
+      onPress={onPress}
+      style={stretch ? styles.stretch : undefined}
+    >
+      {({ pressed }) => <View style={[{ opacity: pressed ? 0.92 : 1 }, stretch && styles.stretch]}>{body}</View>}
     </Pressable>
   );
 }
@@ -1211,6 +1220,7 @@ const styles = StyleSheet.create({
     justifyContent: "flex-end",
     backgroundColor: mediaOverlay.ground,
   },
+  stretch: { flex: 1 },
   chipRow: { flexDirection: "row", alignItems: "center" },
   chipTap: { minHeight: 44, justifyContent: "center" },
   chip: {

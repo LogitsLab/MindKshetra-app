@@ -189,6 +189,7 @@ function JourneyCard({
       radius={20}
       padding={16}
       focus={[0.7, 0.6]}
+      stretch
       testID={testID}
       accessibilityLabel={`${meta}. ${title}`}
       onPress={onPress}

@@ -83,14 +83,20 @@ export function Painting({
     const { width, height } = e.nativeEvent.layout;
     setBox((b) => (b && b.width === width && b.height === height ? b : { width, height }));
   };
+  // A picture whose size we know waits for the frame's size, so it appears
+  // at its focal point instead of centred and then moving. Until then the
+  // frame shows its ground, as it does while any picture loads.
+  const waiting = image != null && box == null;
   return (
     <View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.clip, style]} onLayout={onLayout}>
-      <Image
-        source={source}
-        style={paintingStyle(box, image, focus)}
-        resizeMode="cover"
-        accessibilityIgnoresInvertColors
-      />
+      {waiting ? null : (
+        <Image
+          source={source}
+          style={paintingStyle(box, image, focus)}
+          resizeMode="cover"
+          accessibilityIgnoresInvertColors
+        />
+      )}
     </View>
   );
 }
