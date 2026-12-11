@@ -33,7 +33,7 @@ the original list assumed the app was correct and only needed configuration.
 - [x] React and React DOM are aligned at the SDK 54-compatible version.
 - [ ] `EXPO_PUBLIC_*` env set for production API + Supabase
 - [ ] Supabase Auth: Google, email redirect `mindkshetra://auth/callback`
-- [ ] Privacy policy URL live: `https://mind.logitslab.com/privacy`; link from Account screen
+- [ ] Privacy policy URL live: `https://mindkshetra.in/privacy`; link from Account screen
 - [ ] **Privacy nutrition label** declaring Supabase auth data collection. Required by
       App Store Connect and absent from the original list. — **[new]**
 - [ ] **Location (Panchang city).** `expo-location` asks once, in the foreground,
@@ -47,6 +47,29 @@ the original list assumed the app was correct and only needed configuration.
       existing widget extension; it needs a new native build. — **[new]**
 - [ ] App icons / splash (void `#07090f`, brass mark)
 - [ ] EAS production build + TestFlight / internal testing track
+
+## iOS purpose strings
+
+App Store Connect rejects a binary at processing when it references a
+privacy-sensitive API without the matching `Info.plist` purpose string, even
+if the app never calls it. 3.0.0 (29) failed this way with error **90683**:
+`expo-location` links CoreMotion, and `motionUsagePermission: false` in
+`app.json` had removed `NSMotionUsageDescription`.
+
+- Never set an `expo-*` plugin's `*Permission` option to `false` for an API
+  the library links. Give a short string that says the app does not use it.
+- `src/__tests__/storeConfig.test.ts` fails CI if the motion string goes
+  missing again.
+- A build that uploads but never shows in TestFlight has usually failed
+  processing: check **TestFlight → Build Uploads** for the error.
+
+## Store listing
+
+`store/listing.json` is the source of truth for store text, per language
+(`en`, `hi`): subtitle (App Store, max 30), short description (Play, max 80),
+full description (max 4000), plus `ios.descriptionExtraLines` for iPhone-only
+lines. Support, marketing and privacy URLs live on **mindkshetra.in**.
+`src/__tests__/storeConfig.test.ts` checks the limits and the domain.
 
 ## Who submits to App Review
 
