@@ -1,8 +1,8 @@
 # Privacy Policy — MindKshetra
 
-Applies to **web** (`https://mind.logitslab.com`) and **mobile** (iOS / Android).
+Applies to **web** (`https://mindkshetra.in`) and **mobile** (iOS / Android).
 
-**Canonical URL:** https://mind.logitslab.com/privacy
+**Canonical URL:** https://mindkshetra.in/privacy
 
 ## Summary
 
@@ -27,4 +27,4 @@ info@logitslab.com
 
 ## Store metadata
 
-Use privacy policy URL: `https://mind.logitslab.com/privacy`
+Use privacy policy URL: `https://mindkshetra.in/privacy`
