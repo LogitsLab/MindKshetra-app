@@ -227,6 +227,23 @@ export const mediaOverlay = {
     string,
     string,
   ],
+  /** Behind a painting while it loads; paintings stay dark in both themes. */
+  ground: "#0c1418",
+  /** Painting cards with words at the foot (Practice, Gita, Jyotish, Sit together, journeys). */
+  cardVeil: {
+    colors: ["rgba(7, 9, 15, 0.10)", "rgba(7, 9, 15, 0.28)", "rgba(7, 9, 15, 0.86)"] as [string, string, string],
+    locations: [0, 0.4, 1] as [number, number, number],
+  },
+  /** A painting with no words on it (onboarding's Kurukshetra). */
+  pictureVeil: {
+    colors: ["rgba(7, 9, 15, 0)", "rgba(7, 9, 15, 0)", "rgba(7, 9, 15, 0.45)", "rgba(7, 9, 15, 0.88)"] as [
+      string,
+      string,
+      string,
+      string,
+    ],
+    locations: [0, 0.4, 0.75, 1] as [number, number, number, number],
+  },
   /** Today hero: darker at the top for the greeting and at the foot for the sky line. */
   heroVeil: [
     "rgba(7, 9, 15, 0.62)",

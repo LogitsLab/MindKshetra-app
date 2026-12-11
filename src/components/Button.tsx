@@ -32,6 +32,8 @@ type Props = PressableProps & {
   icon?: IconName;
   /** Trailing chevron for text buttons that navigate. */
   chevron?: boolean;
+  /** On a painting: a text button's label in on-painting brass, in both themes. */
+  onMedia?: boolean;
 };
 
 export function Button({
@@ -43,6 +45,7 @@ export function Button({
   leading,
   icon,
   chevron,
+  onMedia,
   style,
   ...rest
 }: Props) {
@@ -54,7 +57,9 @@ export function Button({
     : v === "danger"
       ? colors.danger
       : v === "text"
-        ? colors.brassSoft
+        ? onMedia
+          ? colors.onPaintingBrass
+          : colors.brassSoft
         : colors.text;
 
   const height = isPrimary ? 56 : v === "text" ? 44 : 52;
