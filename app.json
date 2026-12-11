@@ -93,7 +93,7 @@
           "locationWhenInUsePermission": "MindKshetra uses your location once, rounded to about 11 km, to set the city your panchang is computed for. Only that city is kept, on this device.",
           "locationAlwaysAndWhenInUsePermission": false,
           "locationAlwaysPermission": false,
-          "motionUsagePermission": false,
+          "motionUsagePermission": "MindKshetra does not use motion or fitness data. The location library used for your Panchang city includes this permission, but the app never asks for it.",
           "isIosBackgroundLocationEnabled": false,
           "isAndroidBackgroundLocationEnabled": false,
           "isAndroidForegroundServiceEnabled": false
