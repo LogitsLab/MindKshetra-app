@@ -1,6 +1,5 @@
 {
   "name": "MindKshetra",
-  "subtitle": "Gita companion for the mind",
   "primaryCategory": "Lifestyle",
   "secondaryCategory": "Health & Fitness",
   "keywords": [
@@ -18,19 +17,27 @@
   "privacyPolicyUrl": "https://mindkshetra.in/privacy",
   "en": {
     "title": "MindKshetra",
-    "shortDescription": "Clarity from the Gita, verses, Madhav chat, and Jyotish charts.",
-    "fullDescription": "MindKshetra is a calm companion for the battlefield of the mind.\n\nExplore the Bhagavad Gita with Sanskrit, Hindi, and English. Match how you feel to verses. Ask Madhav, a warm, citation-grounded guide. Cast Jyotish birth charts with dashas and structured predictions.\n\n• Explore, 701 verses by chapter, search, favorites, and journal reflections\n• Mood, find verses that meet you where you are\n• Ask Madhav, chat grounded in retrieved Gita teachings\n• Astrology, birth charts, dasha timelines, life-area predictions, and Madhav chart chat\n• Light and dark themes, English and Hindi\n\nWeb: https://mindkshetra.in\nWhatsApp Channel: https://whatsapp.com/channel/0029Vb9JeuR1HspuQB3jn61u\nInstagram: https://www.instagram.com/mindkshetra_/",
-    "whatsNewFallback": "Bug fixes and improvements for a calmer reading experience."
+    "shortDescription": "Clarity from the Gita: verses, Madhav, practice, Panchang and Jyotish. Free.",
+    "fullDescription": "MindKshetra is a calm Bhagavad Gita companion for the battlefield of the mind. It is free, open source and nonprofit: no ads, no paywalls, no in-app purchases.\n\nEvery screen gives you one clear next step: a verse, a short practice, a reflection.\n\nTODAY\n• The day's verse, the Panchang at a glance, and one small practice\n\nGITA\n• All 701 verses across 18 chapters in Sanskrit, transliteration, Hindi and English, with word meanings\n• Find verses by how you feel, search, and save favourites\n\nMADHAV\n• Ask Madhav, a warm guide whose answers cite the verses they draw on. Open any cited verse with a tap\n• All your conversations in one place, or talk in Incognito\n• Madhav is not a therapist. In distress, he puts helplines first\n\nPRACTICE\n• A guided sitting course, a silent timer up to 60 minutes, breathing, japa with a mala counter, sleep sessions and themed journeys\n\nJYOTISH AND PANCHANG\n• Sidereal (Lahiri) birth charts computed with Swiss Ephemeris: houses, dashas, yogas and readings\n• Transits with the coming sign changes, a daily horoscope by Moon sign, Muhurat and Kundli Milan\n• Daily Panchang for your city or current location: tithi, nakshatra, yoga, karana, lunar month, Vikram Samvat, moonrise and moonset, and when each limb ends\n• A month calendar with festivals and Ekadashis by name\n• Astrology is for reflection only, never medical or financial advice\n\nALSO\n• Share the day's verse as a short video\n• English and हिंदी, light and dark themes\n• Use it as a guest, or sign in to keep progress and reflections across devices\n• No advertiser tracking; notifications only if you turn them on\n\nWeb: https://mindkshetra.in\nPrivacy: https://mindkshetra.in/privacy\nWhatsApp Channel: https://whatsapp.com/channel/0029Vb9JeuR1HspuQB3jn61u\nInstagram: https://www.instagram.com/mindkshetra_/",
+    "whatsNewFallback": "Bug fixes and improvements for a calmer reading experience.",
+    "subtitle": "Gita for battle of the mind."
   },
   "hi": {
     "title": "MindKshetra",
-    "shortDescription": "गीता से स्पष्टता, श्लोक, माधव चैट, और ज्योतिष कुंडली।",
-    "fullDescription": "MindKshetra मन के युद्धक्षेत्र के लिए एक शांत साथी है।\n\nभगवद्गीता को संस्कृत, हिंदी और अंग्रेज़ी में पढ़ें। मूड के अनुसार श्लोक पाएँ। माधव से पूछें, उद्धरणों पर आधारित मार्गदर्शन। ज्योतिष जन्म कुंडली, दशा और संरचित भविष्यवाणियाँ।\n\nवेब: https://mindkshetra.in\nव्हाट्सऐप चैनल: https://whatsapp.com/channel/0029Vb9JeuR1HspuQB3jn61u\nइंस्टाग्राम: https://www.instagram.com/mindkshetra_/",
-    "whatsNewFallback": "बेहतर अनुभव के लिए सुधार और बग फिक्स।"
+    "shortDescription": "गीता से स्पष्टता: श्लोक, माधव, अभ्यास, पंचांग और ज्योतिष। निःशुल्क।",
+    "fullDescription": "MindKshetra मन के युद्धक्षेत्र के लिए भगवद्गीता का एक शांत साथी है। यह निःशुल्क, ओपन सोर्स और गैर-लाभकारी है: न विज्ञापन, न पेवॉल, न इन-ऐप खरीदारी।\n\nहर स्क्रीन पर एक साफ़ अगला कदम: एक श्लोक, एक छोटा अभ्यास, एक चिंतन।\n\nआज\n• आज का श्लोक, एक नज़र में पंचांग, और एक छोटा अभ्यास\n\nगीता\n• 18 अध्यायों के सभी 701 श्लोक, संस्कृत, लिप्यंतरण, हिंदी और अंग्रेज़ी में, शब्दार्थ सहित\n• मन की स्थिति के अनुसार श्लोक पाएँ, खोजें और पसंदीदा सहेजें\n\nमाधव\n• माधव से पूछें, एक आत्मीय मार्गदर्शक जिनके उत्तर उन श्लोकों का हवाला देते हैं जिन पर वे आधारित हैं। किसी भी उद्धृत श्लोक को एक टैप में खोलें\n• आपकी सारी बातचीत एक जगह, या इन्कॉग्निटो में बात करें\n• माधव थेरेपिस्ट नहीं हैं। संकट में वे सबसे पहले हेल्पलाइन बताते हैं\n\nअभ्यास\n• निर्देशित ध्यान पाठ्यक्रम, 60 मिनट तक का मौन टाइमर, प्राणायाम, माला के साथ जप, नींद के सत्र और विषय-आधारित यात्राएँ\n\nज्योतिष और पंचांग\n• स्विस एफ़ेमेरिस से बनी निरयण (लाहिड़ी) जन्म कुंडली: भाव, दशा, योग और फलादेश\n• गोचर और आने वाले राशि परिवर्तन, चंद्र राशि से दैनिक राशिफल, मुहूर्त और कुंडली मिलान\n• आपके शहर या वर्तमान स्थान का दैनिक पंचांग: तिथि, नक्षत्र, योग, करण, चंद्र मास, विक्रम संवत, चंद्रोदय और चंद्रास्त, और हर अंग कब समाप्त होता है\n• त्योहारों और नाम सहित एकादशियों वाला मासिक कैलेंडर\n• ज्योतिष केवल चिंतन के लिए है, चिकित्सा या वित्तीय सलाह नहीं\n\nऔर भी\n• आज का श्लोक छोटे वीडियो के रूप में साझा करें\n• English और हिंदी, लाइट और डार्क थीम\n• अतिथि के रूप में उपयोग करें, या साइन इन करके प्रगति और चिंतन हर डिवाइस पर रखें\n• विज्ञापनदाताओं की ट्रैकिंग नहीं; सूचनाएँ तभी, जब आप चालू करें\n\nवेब: https://mindkshetra.in\nगोपनीयता: https://mindkshetra.in/privacy\nव्हाट्सऐप चैनल: https://whatsapp.com/channel/0029Vb9JeuR1HspuQB3jn61u\nइंस्टाग्राम: https://www.instagram.com/mindkshetra_/",
+    "whatsNewFallback": "बेहतर अनुभव के लिए सुधार और बग फिक्स।",
+    "subtitle": "मन के युद्ध के लिए गीता"
   },
   "ios": {
     "bundleId": "app.mindkshetra.mobile",
-    "submitNotes": "REVIEWER ACCESS: To see all account-gated features (Journal, Favorites, saved Madhav chats, sync), sign in with the demo account — Email: review@mindkshetra.app / Password: <SET_IN_APP_STORE_CONNECT>. On the first screen tap 'Use email instead', enter the email and password, then 'Sign in'. You may also use Sign in with Apple (your own Apple ID) or 'Continue as guest' for core features (verses, mood, Ask Madhav via text, astrology) without an account.\n\nLOGIN OPTIONS: Sign in with Apple, Google, or email (password or magic link). Magic-link email is optional and not required for review.\n\nAstrology charts are informational only, not medical or financial advice."
+    "submitNotes": "REVIEWER ACCESS: To see all account-gated features (Journal, Favorites, saved Madhav chats, sync), sign in with the demo account — Email: review@mindkshetra.app / Password: <SET_IN_APP_STORE_CONNECT>. On the first screen tap 'Use email instead', enter the email and password, then 'Sign in'. You may also use Sign in with Apple (your own Apple ID) or 'Continue as guest' for core features (verses, mood, Ask Madhav via text, astrology) without an account.\n\nLOGIN OPTIONS: Sign in with Apple, Google, or email (password or magic link). Magic-link email is optional and not required for review.\n\nAstrology charts are informational only, not medical or financial advice.",
+    "supportUrl": "https://mindkshetra.in/support",
+    "marketingUrl": "https://mindkshetra.in",
+    "descriptionExtraLines": {
+      "en": "• Today's Sky, a Lock Screen widget",
+      "hi": "• आज का आकाश, लॉक स्क्रीन विजेट"
+    }
   },
   "android": {
     "package": "app.mindkshetra.mobile",
