@@ -20,8 +20,9 @@ import { AuthProvider } from "@/context/AuthContext";
 import { MadhavProvider } from "@/context/MadhavContext";
 import { FluteProvider } from "@/context/FluteContext";
 import { warmAudioManifest } from "@/audio/manifest";
-import { BootReveal } from "@/components/BootReveal";
+import { BootReveal, BootRevealContext, useBootRevealing } from "@/components/BootReveal";
 import { AskMadhavBadge } from "@/components/AskMadhavBadge";
+import { badgeAllowed } from "@/components/askMadhav";
 import { OnboardingGate } from "@/components/OnboardingGate";
 import { useOnboarding } from "@/context/OnboardingContext";
 import { useDailyVisit } from "@/hooks/useDailyVisit";
@@ -41,6 +42,7 @@ function RootNavigator() {
   const { ready } = useOnboarding();
   const segments = useSegments();
   const onOnboarding = segments[0] === "onboarding";
+  const booting = useBootRevealing();
 
   useOnboardingRouting();
   useDailyVisit();
@@ -88,7 +90,7 @@ function RootNavigator() {
         <Stack.Screen name="search" options={{ animation: "fade" }} />
         <Stack.Screen name="sign-in" options={{ animation: "slide_from_bottom" }} />
       </Stack>
-      {!onOnboarding ? <AskMadhavBadge /> : null}
+      {badgeAllowed({ onOnboarding, booting }) ? <AskMadhavBadge /> : null}
     </>
   );
 }
@@ -137,10 +139,12 @@ function AppWithBootReveal() {
   const [revealing, setRevealing] = useState(true);
   const onFinished = useCallback(() => setRevealing(false), []);
   return (
-    <View style={{ flex: 1, backgroundColor: "#07090f" }}>
-      <RootNavigator />
-      {revealing ? <BootReveal active onFinished={onFinished} /> : null}
-    </View>
+    <BootRevealContext.Provider value={revealing}>
+      <View style={{ flex: 1, backgroundColor: "#07090f" }}>
+        <RootNavigator />
+        {revealing ? <BootReveal active onFinished={onFinished} /> : null}
+      </View>
+    </BootRevealContext.Provider>
   );
 }
 
