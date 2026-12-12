@@ -1,4 +1,4 @@
-import { ASK_MADHAV_COPY, badgeVisibleOn, routeHasTabBar } from "../askMadhav";
+import { ASK_MADHAV_COPY, badgeAllowed, badgeVisibleOn, routeHasTabBar } from "../askMadhav";
 
 describe("Ask Madhav launcher", () => {
   it("shows on tabs and pages people read or browse", () => {
@@ -68,5 +68,12 @@ describe("Ask Madhav launcher", () => {
     expect(ASK_MADHAV_COPY.en.sub).toBe("What’s on your mind today?");
     expect(ASK_MADHAV_COPY.hi.hello).toBe("पार्थ, मैं माधव हूँ।");
     expect(Object.keys(ASK_MADHAV_COPY.hi).sort()).toEqual(Object.keys(ASK_MADHAV_COPY.en).sort());
+  });
+
+  it("never mounts over the boot still or during onboarding", () => {
+    expect(badgeAllowed({ onOnboarding: false, booting: true })).toBe(false);
+    expect(badgeAllowed({ onOnboarding: true, booting: false })).toBe(false);
+    expect(badgeAllowed({ onOnboarding: true, booting: true })).toBe(false);
+    expect(badgeAllowed({ onOnboarding: false, booting: false })).toBe(true);
   });
 });

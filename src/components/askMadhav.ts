@@ -69,6 +69,15 @@ export function badgeVisibleOn(pathname: string | null | undefined): boolean {
   return true;
 }
 
+/**
+ * Whether the launcher may mount at all, before the route check: never during
+ * onboarding, and never over the cold-start boot still (on iOS the launcher
+ * sits in a FullWindowOverlay, which draws above BootReveal).
+ */
+export function badgeAllowed(state: { onOnboarding: boolean; booting: boolean }): boolean {
+  return !state.onOnboarding && !state.booting;
+}
+
 export const ASK_MADHAV_COPY = {
   en: {
     open: "Ask Madhav",
