@@ -25,6 +25,17 @@ const REDUCE_FADE_MS = 160;
 /** Absolute failsafe so a flaky animation never traps the home screen. */
 const HARD_DISMISS_MS = 3500;
 
+/**
+ * True while the cold-start still is on screen (until its fade-out ends).
+ * Overlays that draw above the whole app, such as the Ask Madhav launcher,
+ * read this to stay hidden during boot.
+ */
+export const BootRevealContext = React.createContext(false);
+
+export function useBootRevealing(): boolean {
+  return React.useContext(BootRevealContext);
+}
+
 type Props = {
   /** When true, reveal may finish (fonts/app shell ready). */
   active: boolean;
