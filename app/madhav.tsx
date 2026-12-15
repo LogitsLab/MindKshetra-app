@@ -30,6 +30,7 @@ import { useAuth } from "@/context/AuthContext";
 import { useLanguage } from "@/context/LanguageContext";
 import { useMadhav } from "@/context/MadhavContext";
 import { chartBelongsToConversation } from "@/context/madhavGrounding";
+import { madhavReplyAsProse } from "@/madhav/replyFormat";
 import { useTextScale } from "@/context/TextScaleContext";
 import { useTheme } from "@/context/ThemeContext";
 import { useFeaturedVerses } from "@/hooks/useFeaturedVerses";
@@ -313,13 +314,14 @@ export default function MadhavScreen() {
   }, []);
 
   const applySessionMessages = useCallback(
-    (prior: { role: "user" | "assistant"; content: string }[]) => {
+    (prior: { role: "user" | "assistant"; content: string; citations?: Citation[] }[]) => {
       setMessages([
         { id: "welcome", role: "assistant", content: welcomeText },
         ...prior.map((m, i) => ({
           id: `hist-${i}`,
           role: m.role,
           content: m.content,
+          citations: m.role === "assistant" && m.citations?.length ? m.citations : undefined,
         })),
       ]);
     },
@@ -371,6 +373,7 @@ export default function MadhavScreen() {
           .map((m) => ({
             role: m.role as "user" | "assistant",
             content: m.content,
+            citations: m.citations,
           }));
         if (prior.length) {
           applySessionMessages(prior);
@@ -514,6 +517,11 @@ export default function MadhavScreen() {
             onCitations: (cites) => {
               citations = (Array.isArray(cites) ? cites : []) as Citation[];
               replaceLast((m) => ({ ...m, citations }));
+            },
+            onVerse: (v) => {
+              if (!v || typeof v !== "object") return;
+              const verse = v as Citation;
+              replaceLast((m) => ({ ...m, verse }));
             },
             onToken: (token) => {
               full += token;
@@ -662,9 +670,9 @@ export default function MadhavScreen() {
     const first = m.citations?.[0];
     try {
       if (isSignedIn && !isAnonymous) {
-        await userApi.addJournal(m.content, { kind: "insight", slokaId: first?.id });
+        await userApi.addJournal(madhavReplyAsProse(m.content, lang), { kind: "insight", slokaId: first?.id });
       } else if (first) {
-        await addJournalDraft(first.id, m.content, "insight");
+        await addJournalDraft(first.id, madhavReplyAsProse(m.content, lang), "insight");
       } else {
         router.push("/sign-in");
         return;
@@ -684,13 +692,14 @@ export default function MadhavScreen() {
           content={item.content}
           chartEpigraph={item.chartEpigraph}
           citations={item.citations}
+          verse={item.verse}
           lang={lang}
           writing={loading && item.id === lastAssistant?.id}
           pending={item.id === queuedId}
           multiplier={multiplier}
           colors={colors}
           onPressCitation={onPressCitation}
-          onShare={isUser ? undefined : () => void Share.share({ message: `${item.content}\n\n— ${tr("Madhav", "माधव")} · MindKshetra` })}
+          onShare={isUser ? undefined : () => void Share.share({ message: `${madhavReplyAsProse(item.content, lang)}\n\n— ${tr("Madhav", "माधव")} · MindKshetra` })}
           onSave={isUser || incognito ? undefined : () => void saveReply(item)}
           saved={savedReplies.has(item.id)}
           onReport={isUser ? undefined : () => router.push({ pathname: "/support", params: { topic: "madhav" } })}

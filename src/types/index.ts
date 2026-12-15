@@ -23,12 +23,16 @@ export type ChatMessage = {
   role: "user" | "assistant";
   content: string;
   citations?: Citation[];
+  /** The verse on Madhav's card, sent as soon as he chooses it. */
+  verse?: Citation;
   chartEpigraph?: string;
 };
 
 export type Citation = {
   id: number;
   ref: string;
+  /** The verse in Devanagari, for Madhav's verse card. */
+  sanskrit?: string;
   english: string;
   hindi?: string;
 };
