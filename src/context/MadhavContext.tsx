@@ -9,6 +9,8 @@ type MadhavContextValue = {
   slokaId: number | null;
   /** True after an explicit clear — skips auto-attach of a self chart. */
   chartExplicitlyCleared: boolean;
+  /** Goes up each time a chart is attached (see madhavGrounding.ts). */
+  chartSeq: number;
   setVerseContext: (slokaId: number | null) => void;
   /**
    * The verse a long press on the Ask Madhav badge should ask about when the
@@ -62,6 +64,7 @@ export function MadhavProvider({ children }: { children: React.ReactNode }) {
     );
   }, [screenVerseId]);
   const [chartExplicitlyCleared, setChartExplicitlyCleared] = useState(false);
+  const [chartSeq, setChartSeq] = useState(0);
   const [streaming, setStreaming] = useState(false);
 
   const clearPending = useCallback(() => {
@@ -88,12 +91,16 @@ export function MadhavProvider({ children }: { children: React.ReactNode }) {
       setSlokaId(null);
       setBirthPayload(birth ?? null);
       setChartExplicitlyCleared(false);
-      if (id) setContextLabel(label ?? "Session chart");
+      if (id) {
+        setChartSeq((n) => n + 1);
+        setContextLabel(label ?? "Session chart");
+      }
     },
     []
   );
 
   const attachMemberChart = useCallback((id: string, label?: string) => {
+    setChartSeq((n) => n + 1);
     setMemberId(id);
     setChartSessionId(null);
     setBirthPayload(null);
@@ -140,6 +147,7 @@ export function MadhavProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const askAboutChart = useCallback((id: string, prompt?: string, label?: string) => {
+    setChartSeq((n) => n + 1);
     setMemberId(id);
     setChartSessionId(null);
     setBirthPayload(null);
@@ -160,6 +168,7 @@ export function MadhavProvider({ children }: { children: React.ReactNode }) {
       birthPayload,
       slokaId,
       chartExplicitlyCleared,
+      chartSeq,
       setVerseContext,
       badgeVerseId,
       setBadgeVerse,
@@ -184,6 +193,7 @@ export function MadhavProvider({ children }: { children: React.ReactNode }) {
       birthPayload,
       slokaId,
       chartExplicitlyCleared,
+      chartSeq,
       setVerseContext,
       badgeVerseId,
       setBadgeVerse,
