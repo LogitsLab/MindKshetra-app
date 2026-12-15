@@ -29,6 +29,7 @@ import { astrologyApi, chatApi, contentApi, userApi } from "@/api/endpoints";
 import { useAuth } from "@/context/AuthContext";
 import { useLanguage } from "@/context/LanguageContext";
 import { useMadhav } from "@/context/MadhavContext";
+import { chartBelongsToConversation } from "@/context/madhavGrounding";
 import { useTextScale } from "@/context/TextScaleContext";
 import { useTheme } from "@/context/ThemeContext";
 import { useFeaturedVerses } from "@/hooks/useFeaturedVerses";
@@ -96,9 +97,10 @@ export default function MadhavScreen() {
   const {
     pendingPrompt,
     contextLabel,
-    memberId,
-    chartSessionId,
-    birthPayload,
+    memberId: contextMemberId,
+    chartSessionId: contextChartSessionId,
+    birthPayload: contextBirthPayload,
+    chartSeq,
     slokaId,
     clearChartGrounding,
     clearVerseGrounding,
@@ -150,6 +152,21 @@ export default function MadhavScreen() {
   const openSession = openSessionRef.current;
   const freshCleared = useRef(false);
   const startFresh = useRef(openMode === "new" || openMode === "incognito");
+  // A fresh conversation starts without a chart left over from an earlier
+  // chart question; "My chart" on this screen still attaches one.
+  const chartSeqAtOpen = useRef(chartSeq);
+  const chartApplies = chartBelongsToConversation({
+    freshConversation: startFresh.current,
+    chartSeqAtOpen: chartSeqAtOpen.current,
+    chartSeq,
+  });
+  const memberId = chartApplies ? contextMemberId : null;
+  const chartSessionId = chartApplies ? contextChartSessionId : null;
+  const birthPayload = chartApplies ? contextBirthPayload : null;
+  const staleChart = !chartApplies && Boolean(contextMemberId || contextChartSessionId || contextBirthPayload);
+  useEffect(() => {
+    if (staleChart) clearChartGrounding();
+  }, [staleChart, clearChartGrounding]);
   const [incognito, setIncognito] = useState(openMode === "incognito");
   const incognitoRef = useRef(openMode === "incognito");
   useEffect(() => {
