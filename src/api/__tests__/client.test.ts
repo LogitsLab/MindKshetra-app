@@ -92,6 +92,8 @@ describe("Madhav chat request context", () => {
       sessionId: "chat-session",
       chatSessionId: "chat-session",
       messages: base.messages,
+      // Madhav's reply comes marked for the three-part card.
+      format: "sections",
       slokaId: 247,
     });
   });
@@ -255,6 +257,17 @@ describe("streamChat — failure paths (guards E3/F4)", () => {
 });
 
 describe("dispatchSseBlock", () => {
+  it("passes the verse Madhav chose to the card as soon as it arrives", () => {
+    const onVerse = jest.fn();
+    dispatchSseBlock(
+      'data: {"type":"verse","verse":{"id":47,"ref":"2.47","sanskrit":"कर्मण्येवाधिकारस्ते","english":"Your right is to action"}}',
+      { onVerse }
+    );
+    expect(onVerse).toHaveBeenCalledWith(
+      expect.objectContaining({ id: 47, ref: "2.47", sanskrit: "कर्मण्येवाधिकारस्ते" })
+    );
+  });
+
   it("prefers an explicit event: line over the payload type", () => {
     const h = handlers();
     dispatchSseBlock('event: citations\ndata: {"citations":[{"id":"2.47"}]}', h);

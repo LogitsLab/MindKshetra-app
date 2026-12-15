@@ -3,6 +3,8 @@ import { Image, Pressable, StyleSheet, View } from "react-native";
 import { Text } from "@/components/Text";
 import { Icon } from "@/components/Icon";
 import { MarkdownText } from "@/components/MarkdownText";
+import { MadhavCard } from "@/components/chat/MadhavCard";
+import { hasMadhavSections, parseMadhavReply } from "@/madhav/replyFormat";
 import type { AppLang } from "@/i18n/dictionary";
 import { localDigits } from "@/hooks/useYou";
 import { images } from "@/theme/assets";
@@ -15,6 +17,8 @@ type Props = {
   content: string;
   chartEpigraph?: string;
   citations?: Citation[];
+  /** The verse on Madhav's card (the stream's `verse` event). */
+  verse?: Citation;
   lang: AppLang;
   /** This reply is still arriving. */
   writing: boolean;
@@ -40,6 +44,7 @@ export const MessageBubble = React.memo(function MessageBubble({
   content,
   chartEpigraph,
   citations,
+  verse,
   lang,
   writing,
   pending,
@@ -67,7 +72,13 @@ export const MessageBubble = React.memo(function MessageBubble({
     );
   }
 
-  const cites = (citations ?? []).slice(0, 4);
+  const card = hasMadhavSections(content);
+  const cardRefs = card
+    ? new Set(parseMadhavReply(content).filter((s) => s.kind === "verse" && s.ref).map((s) => s.ref))
+    : new Set<string | undefined>();
+  // The card shows its verse in full; the chips below carry any others.
+  const cites = (citations ?? []).filter((c) => !cardRefs.has(c.ref)).slice(0, 4);
+  const cardVerses = [...(verse ? [verse] : []), ...(citations ?? [])];
   return (
     <View style={styles.reply}>
       <View style={styles.who}>
@@ -87,7 +98,17 @@ export const MessageBubble = React.memo(function MessageBubble({
           </Text>
         </View>
       ) : null}
-      {content ? (
+      {content && card ? (
+        <MadhavCard
+          content={content}
+          verses={cardVerses}
+          lang={lang}
+          writing={writing}
+          colors={colors}
+          multiplier={multiplier}
+          onPressCitation={onPressCitation}
+        />
+      ) : content ? (
         <MarkdownText text={content} variant="body" color={colors.textSoft} />
       ) : (
         <Text variant="body" color={colors.textMuted}>

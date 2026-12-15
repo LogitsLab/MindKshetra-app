@@ -2,6 +2,7 @@ import React from "react";
 import { View, type StyleProp, type TextStyle } from "react-native";
 import { Text } from "@/components/Text";
 import { spacing } from "@/theme/tokens";
+import { inlineSegments } from "@/components/markdownInline";
 
 /**
  * Minimal Markdown renderer for LLM replies (Madhav + chart readings).
@@ -15,25 +16,27 @@ type Variant = "body" | "soft" | "muted";
 
 const BOLD_FONT = "Sora_600SemiBold";
 
-/** Split a line on `**bold**`, returning Text-safe children. */
+const ITALIC_FONT_STYLE = "italic" as const;
+
+/** A line as Text-safe children. */
 function inline(text: string): React.ReactNode[] {
-  const nodes: React.ReactNode[] = [];
-  const re = /\*\*(.+?)\*\*/g;
-  let last = 0;
-  let m: RegExpExecArray | null;
-  let i = 0;
-  while ((m = re.exec(text)) !== null) {
-    if (m.index > last) nodes.push(text.slice(last, m.index));
-    nodes.push(
-      <Text key={`b${i}`} style={{ fontFamily: BOLD_FONT }}>
-        {m[1]}
-      </Text>
-    );
-    last = re.lastIndex;
-    i += 1;
-  }
-  if (last < text.length) nodes.push(text.slice(last));
-  return nodes;
+  return inlineSegments(text).map((seg, i) => {
+    if (seg.kind === "bold") {
+      return (
+        <Text key={`b${i}`} style={{ fontFamily: BOLD_FONT }}>
+          {seg.text}
+        </Text>
+      );
+    }
+    if (seg.kind === "italic") {
+      return (
+        <Text key={`i${i}`} style={{ fontStyle: ITALIC_FONT_STYLE }}>
+          {seg.text}
+        </Text>
+      );
+    }
+    return seg.text;
+  });
 }
 
 export function MarkdownText({
