@@ -3,6 +3,7 @@ import { usageCountsAllowed } from "@/analytics/usage";
 import type { Milestone } from "@/data/milestones";
 import type {
   AstrologyMember,
+  Citation,
   CompatibilityResult,
   JournalEntry,
   PanchangDay,
@@ -726,8 +727,8 @@ export const chatApi = {
       method: "DELETE",
     }),
   session: (sessionId: string) =>
-    apiFetch<{ messages: { role: string; content: string }[] }>(
-      `/api/chat/sessions?sessionId=${sessionId}`
+    apiFetch<{ messages: { role: string; content: string; citations?: Citation[] }[] }>(
+      `/api/chat/sessions?sessionId=${sessionId}&format=sections`
     ),
   merge: (sessionId: string) =>
     apiFetch<{ ok: boolean }>("/api/chat/merge", {

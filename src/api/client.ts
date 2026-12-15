@@ -171,6 +171,8 @@ export async function apiFetch<T>(
 export type SseHandlers = {
   onSession?: (sessionId: string) => void;
   onCitations?: (citations: unknown[]) => void;
+  /** The verse Madhav chose, as soon as he chooses it (the card's data). */
+  onVerse?: (verse: unknown) => void;
   onToken?: (token: string) => void;
   onReplace?: (content: string) => void;
   onDone?: (payload?: unknown) => void;
@@ -190,6 +192,8 @@ type ChatRequestBase = {
   messages: ChatRequestMessage[];
   /** When true the server skips creating a session and saving messages. */
   incognito?: boolean;
+  /** "sections": Madhav's reply comes marked for the three-part card. */
+  format?: "sections";
 };
 
 export type ChatRequestContext =
@@ -254,6 +258,7 @@ export function buildChatRequestBody(input: ChatRequestInput): ChatRequestBody {
     sessionId: input.sessionId ?? undefined,
     chatSessionId: input.sessionId ?? undefined,
     messages: input.messages,
+    format: "sections",
     ...(input.incognito ? { incognito: true } : {}),
   };
 
@@ -295,6 +300,9 @@ export function dispatchSseBlock(block: string, handlers: SseHandlers): void {
         break;
       case "citations":
         handlers.onCitations?.(parsed.citations ?? parsed);
+        break;
+      case "verse":
+        handlers.onVerse?.(parsed.verse);
         break;
       case "token":
         handlers.onToken?.(parsed.token ?? parsed.content ?? "");
