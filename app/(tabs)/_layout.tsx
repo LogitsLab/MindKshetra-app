@@ -82,6 +82,10 @@ export default function TabsLayout() {
   const insets = useSafeAreaInsets();
   // Must match index + useOnboardingRouting: signed-in counts as done.
   const { ready, authLoading, done } = useOnboardingDone();
+  // Above the early returns: this layout returns a spinner while auth loads
+  // and a redirect before onboarding is done, so a hook below them would
+  // change the hook count between renders and crash the shell.
+  const segments = useSegments();
 
   if (!ready || authLoading) {
     return (
@@ -99,7 +103,6 @@ export default function TabsLayout() {
   // (3-button / gesture bar) draws on top of the tabs.
   const bottomInset = Math.max(insets.bottom, Platform.OS === "android" ? 12 : Platform.OS === "web" ? 14 : 0);
   const hi = lang === "hi";
-  const segments = useSegments();
   const onHome = segments[segments.length - 1] === "home";
 
   const L = {

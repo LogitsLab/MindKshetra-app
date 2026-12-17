@@ -139,7 +139,7 @@ function About() {
         <Text variant="soft" style={{ textAlign: "center" }}>
           {tr("Clarity from the Gita, for the battlefield of the mind.", "गीता से स्पष्टता, मन के कुरुक्षेत्र के लिए।")}
         </Text>
-        <Text accessibilityLanguage="sa" style={styles.aboutInvocation}>
+        <Text accessibilityLanguage="sa" style={[styles.aboutInvocation, { color: colors.brassSoft }]}>
           {BRAND_INVOCATION}
         </Text>
         <Text variant="muted">{tr(`Version ${getAppVersion()}`, `संस्करण ${num(getAppVersion())}`)}</Text>
@@ -258,7 +258,6 @@ const styles = StyleSheet.create({
     fontFamily: "NotoSerifDevanagari_500Medium",
     fontSize: 16,
     lineHeight: 28,
-    color: "#E2C45A",
     textAlign: "center",
   },
   bullet: { flexDirection: "row", gap: 12, alignItems: "flex-start" },

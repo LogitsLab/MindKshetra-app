@@ -71,11 +71,16 @@ export function badgeVisibleOn(pathname: string | null | undefined): boolean {
 
 /**
  * Whether the launcher may mount at all, before the route check: never during
- * onboarding, and never over the cold-start boot still (on iOS the launcher
- * sits in a FullWindowOverlay, which draws above BootReveal).
+ * onboarding, never over the cold-start boot still (on iOS the launcher sits
+ * in a FullWindowOverlay, which draws above BootReveal), and never over the
+ * first-run walkthrough, where it would cover the card's Next control.
  */
-export function badgeAllowed(state: { onOnboarding: boolean; booting: boolean }): boolean {
-  return !state.onOnboarding && !state.booting;
+export function badgeAllowed(state: {
+  onOnboarding: boolean;
+  booting: boolean;
+  walkthrough: boolean;
+}): boolean {
+  return !state.onOnboarding && !state.booting && !state.walkthrough;
 }
 
 export const ASK_MADHAV_COPY = {
