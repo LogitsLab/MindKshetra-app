@@ -9,6 +9,8 @@ import { useLanguage } from "@/context/LanguageContext";
 import { useTheme } from "@/context/ThemeContext";
 import { useOnboardingDone } from "@/hooks/useOnboardingDone";
 import { images } from "@/theme/assets";
+import { useSegments } from "expo-router";
+import { WalkthroughOverlay } from "@/components/onboarding/WalkthroughOverlay";
 import { spacing } from "@/theme/tokens";
 
 /**
@@ -97,6 +99,9 @@ export default function TabsLayout() {
   // (3-button / gesture bar) draws on top of the tabs.
   const bottomInset = Math.max(insets.bottom, Platform.OS === "android" ? 12 : Platform.OS === "web" ? 14 : 0);
   const hi = lang === "hi";
+  const segments = useSegments();
+  const onHome = segments[segments.length - 1] === "home";
+
   const L = {
     today: hi ? "आज" : "Today",
     gita: hi ? "गीता" : "Gita",
@@ -106,6 +111,7 @@ export default function TabsLayout() {
   };
 
   return (
+    <View style={{ flex: 1 }}>
     <Tabs
       screenOptions={{
         headerShown: false,
@@ -199,6 +205,9 @@ export default function TabsLayout() {
       <Tabs.Screen name="path" options={{ href: null, tabBarStyle: { display: "none" } }} />
       <Tabs.Screen name="profile" options={{ href: null, tabBarStyle: { display: "none" } }} />
     </Tabs>
+    {/* The first run only, and only once they have landed on Today. */}
+    {onHome ? <WalkthroughOverlay /> : null}
+    </View>
   );
 }
 

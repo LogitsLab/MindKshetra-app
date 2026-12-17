@@ -45,6 +45,8 @@ const KEYS = {
   practiceDays: "mindkshetra-practice-days",
   /** First-party usage counts: "0" when the person turned them off. */
   usageCounts: "mindkshetra-usage-counts",
+  /** Which build of the first-run walkthrough this phone has been shown. */
+  walkthroughVersion: "mindkshetra-walkthrough-version",
 } as const;
 
 export type PendingAstroSave = {
@@ -141,6 +143,26 @@ export async function setOnboardingComplete(): Promise<void> {
 
 export async function clearOnboardingComplete(): Promise<void> {
   await AsyncStorage.multiRemove([KEYS.onboarding, KEYS.onboardingVersion]);
+}
+
+/**
+ * Bump to replay the first-run walkthrough once for everyone. A version and
+ * not a boolean, so a reworked tour can be shown again without clearing
+ * anything else.
+ */
+const WALKTHROUGH_VERSION = 1;
+
+export async function getWalkthroughSeen(): Promise<boolean> {
+  return (await AsyncStorage.getItem(KEYS.walkthroughVersion)) === String(WALKTHROUGH_VERSION);
+}
+
+export async function setWalkthroughSeen(): Promise<void> {
+  await AsyncStorage.setItem(KEYS.walkthroughVersion, String(WALKTHROUGH_VERSION));
+}
+
+/** Profile -> Help -> Replay the tour. */
+export async function clearWalkthroughSeen(): Promise<void> {
+  await AsyncStorage.removeItem(KEYS.walkthroughVersion);
 }
 
 export async function getChatSessionId(): Promise<string | null> {

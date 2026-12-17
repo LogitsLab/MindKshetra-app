@@ -12,6 +12,7 @@ import { useNum, useTr } from "@/hooks/useYou";
 import { images } from "@/theme/assets";
 import { INSTAGRAM_HANDLE, INSTAGRAM_URL, SUPPORT_EMAIL, WHATSAPP_CHANNEL_FALLBACK } from "@/lib/brandLinks";
 import { BRAND_INVOCATION } from "@/components/BrandWordmark";
+import { useWalkthroughDone } from "@/hooks/useWalkthroughDone";
 import { getAppVersion } from "@/utils/appVersion";
 
 /**
@@ -87,6 +88,7 @@ function Dana() {
 function About() {
   const router = useRouter();
   const tr = useTr();
+  const { replay } = useWalkthroughDone();
   const num = useNum();
   const { colors } = useTheme();
   const [open, setOpen] = useState<number | null>(0);
@@ -160,6 +162,15 @@ function About() {
           subtitle={tr("AGPL-3.0 · read the code", "AGPL-३.० · कोड पढ़ें")}
           external
           onPress={() => void Linking.openURL(CODE_URL)}
+        />
+        <Row
+          icon="compass"
+          testID="about-replay-tour"
+          title={tr("Replay the tour", "झलक फिर देखें")}
+          subtitle={tr("The five screens, again", "पाँच स्क्रीन, फिर से")}
+          onPress={() => {
+            void replay().then(() => router.replace("/(tabs)/home"));
+          }}
         />
         <Row icon="shield" title={tr("Privacy, plainly", "निजता, साफ़-साफ़")} onPress={() => router.push("/privacy")} />
         <Row
