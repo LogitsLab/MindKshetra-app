@@ -6,6 +6,16 @@ import { spacing } from "@/theme/tokens";
 
 export const BRAND_NAME = "MindKshetra";
 export const BRAND_CREDIT = "by LogitsLab";
+/**
+ * Gurū-vandanā under the boot lockup. Devanagari: never uppercased and never
+ * letter-spaced (it breaks conjunct ligatures), so it must not reuse the
+ * `eyebrow` text variant. The website imports the same pair.
+ */
+export const BRAND_INVOCATION = "ॐ गुरुवे नमः";
+export const BRAND_INVOCATION_GLOSS = {
+  en: "I bow to my Guru.",
+  hi: "मैं अपने गुरु को प्रणाम करता हूँ।",
+} as const;
 
 type CreditProps = {
   tone?: "brass" | "muted";

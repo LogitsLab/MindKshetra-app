@@ -11,6 +11,7 @@ import { useTheme } from "@/context/ThemeContext";
 import { useNum, useTr } from "@/hooks/useYou";
 import { images } from "@/theme/assets";
 import { INSTAGRAM_HANDLE, INSTAGRAM_URL, SUPPORT_EMAIL, WHATSAPP_CHANNEL_FALLBACK } from "@/lib/brandLinks";
+import { BRAND_INVOCATION } from "@/components/BrandWordmark";
 import { getAppVersion } from "@/utils/appVersion";
 
 /**
@@ -136,9 +137,22 @@ function About() {
         <Text variant="soft" style={{ textAlign: "center" }}>
           {tr("Clarity from the Gita, for the battlefield of the mind.", "गीता से स्पष्टता, मन के कुरुक्षेत्र के लिए।")}
         </Text>
+        <Text accessibilityLanguage="sa" style={styles.aboutInvocation}>
+          {BRAND_INVOCATION}
+        </Text>
         <Text variant="muted">{tr(`Version ${getAppVersion()}`, `संस्करण ${num(getAppVersion())}`)}</Text>
       </View>
+
       <Group style={{ marginTop: 18 }}>
+        <Row
+          icon="diya"
+          testID="about-guru"
+          title={tr("My Guru", "मेरे गुरु")}
+          subtitle={tr("Om Swami", "ओम स्वामी")}
+          onPress={() => router.push("/guru")}
+        />
+      </Group>
+      <Group style={{ marginTop: 14 }}>
         <Row icon="diya" title={tr("Nonprofit, funded by dāna", "गैर-लाभकारी, दान से संचालित")} onPress={() => router.push("/support")} />
         <Row
           icon="external"
@@ -227,6 +241,15 @@ function About() {
 }
 
 const styles = StyleSheet.create({
+  /** Devanagari: no uppercase, no letterSpacing. */
+  aboutInvocation: {
+    marginTop: 10,
+    fontFamily: "NotoSerifDevanagari_500Medium",
+    fontSize: 16,
+    lineHeight: 28,
+    color: "#E2C45A",
+    textAlign: "center",
+  },
   bullet: { flexDirection: "row", gap: 12, alignItems: "flex-start" },
   brand: { alignItems: "center", gap: 6, marginTop: 16 },
   mark: { width: 56, height: 56 },

@@ -29,6 +29,8 @@ export const images = {
   pathPaths: require("../../assets/paths/paths.jpg"),
   pathPanchangRing: require("../../assets/paths/panchang-ring.jpg"),
   madhavPortrait: require("../../assets/brand/madhav.jpg"),
+  /** Om Swami at the havan — the guru page hero. 3:2; @3x pending a larger original. */
+  guruPortrait: require("../../assets/brand/guru.png"),
   arjunPortrait: require("../../assets/brand/arjun.jpg"),
   madhavMark: require("../../assets/paths/path-madhav-mark.jpg"),
 };
