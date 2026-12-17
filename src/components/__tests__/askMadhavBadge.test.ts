@@ -70,10 +70,12 @@ describe("Ask Madhav launcher", () => {
     expect(Object.keys(ASK_MADHAV_COPY.hi).sort()).toEqual(Object.keys(ASK_MADHAV_COPY.en).sort());
   });
 
-  it("never mounts over the boot still or during onboarding", () => {
-    expect(badgeAllowed({ onOnboarding: false, booting: true })).toBe(false);
-    expect(badgeAllowed({ onOnboarding: true, booting: false })).toBe(false);
-    expect(badgeAllowed({ onOnboarding: true, booting: true })).toBe(false);
-    expect(badgeAllowed({ onOnboarding: false, booting: false })).toBe(true);
+  it("never mounts over the boot still, onboarding, or the first-run tour", () => {
+    const base = { onOnboarding: false, booting: false, walkthrough: false };
+    expect(badgeAllowed({ ...base, booting: true })).toBe(false);
+    expect(badgeAllowed({ ...base, onOnboarding: true })).toBe(false);
+    expect(badgeAllowed({ ...base, walkthrough: true })).toBe(false);
+    expect(badgeAllowed({ onOnboarding: true, booting: true, walkthrough: true })).toBe(false);
+    expect(badgeAllowed(base)).toBe(true);
   });
 });
