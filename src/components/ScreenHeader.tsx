@@ -8,7 +8,7 @@ import { useLanguage } from "@/context/LanguageContext";
 import { useTheme } from "@/context/ThemeContext";
 import { Icon } from "@/components/Icon";
 import { Avatar } from "@/components/ui";
-import { FluteSwitch } from "@/components/FluteSwitch";
+import { GuruButton } from "@/components/GuruButton";
 import { useYou } from "@/hooks/useYou";
 import { spacing } from "@/theme/tokens";
 
@@ -59,7 +59,9 @@ export function YouActions({ initial, onMedia = false }: { initial: string; onMe
   const router = useRouter();
   return (
     <View style={styles.you}>
-      <FluteSwitch onMedia={onMedia} />
+      {/* The flute lived here. It keeps its full control in Settings >
+          Personalize (FluteSettings); this row has no room to add one. */}
+      <GuruButton onMedia={onMedia} />
       <Avatar testID="you-avatar" initial={initial} onMedia={onMedia} onPress={() => router.push("/profile")} />
     </View>
   );
