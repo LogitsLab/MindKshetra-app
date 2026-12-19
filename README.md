@@ -23,7 +23,7 @@ npx expo start
 
 Scan the QR code, or press `i` / `a` / `w`.
 
-- `.env.example` ships working defaults: the dev API plus the matching **MindKshetra-dev** Supabase URL and publishable key — the same public pair already committed in `eas.json` (`dev-backend` profile). `EXPO_PUBLIC_*` values are embedded in the client bundle by design; none of them is a secret.
+- `.env.example` ships working defaults: the dev API plus the **MindKshetra-prod** Supabase URL and publishable key (the only project since MindKshetra-dev was retired on 2026-12-16) — the same public pair already committed in `eas.json` (`dev-backend` profile). `EXPO_PUBLIC_*` values are embedded in the client bundle by design; none of them is a secret.
 - The app reads exactly three variables: `EXPO_PUBLIC_API_URL` (defaults to production in code), plus `EXPO_PUBLIC_SUPABASE_URL` / `EXPO_PUBLIC_SUPABASE_ANON_KEY`, which must be set for a dev launch (`src/auth/supabase.ts` fails loudly without them) and must belong to the same stack as the API URL.
 - Plain `npm install` works — the committed `.npmrc` already applies `legacy-peer-deps`.
 
