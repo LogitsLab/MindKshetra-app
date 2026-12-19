@@ -154,6 +154,10 @@ export default function CourseScreen() {
           </Note>
         </>
       )}
+
+      <View style={{ marginTop: 20 }}>
+
+      </View>
     </Page>
   );
 }
