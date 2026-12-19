@@ -126,11 +126,15 @@ export function GuruStory({ visible, onClose }: { visible: boolean; onClose: () 
           showsVerticalScrollIndicator={false}
           pointerEvents="box-none"
         >
+          {/* Advances on tap for sighted readers, but it is not a control:
+              labelled as one it became a single Next button that swallowed
+              the slide text and the "His story" link beneath it. The zones
+              either side are the labelled controls. */}
           <Pressable
             style={styles.body}
             onPress={() => (last ? onClose() : go(i + 1))}
-            accessibilityRole="button"
-            accessibilityLabel={last ? t("guruClose") : t("guruNext")}
+            accessible={false}
+            importantForAccessibility="no"
           >
             {slide.mantra ? (
               <>
