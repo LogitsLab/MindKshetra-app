@@ -9,6 +9,7 @@ import * as meditation from "@/i18n/namespaces/meditation";
 import * as pranayama from "@/i18n/namespaces/pranayama";
 import * as community from "@/i18n/namespaces/community";
 import * as wallpapers from "@/i18n/namespaces/wallpapers";
+import * as guru from "@/i18n/namespaces/guru";
 
 export type AppLang = "en" | "hi";
 
@@ -22,6 +23,7 @@ export const dictionary = {
     ...onboarding.en,
     ...sadhana.en,
     ...meditation.en,
+    ...guru.en,
     ...pranayama.en,
     ...community.en,
     ...wallpapers.en,
@@ -36,6 +38,7 @@ export const dictionary = {
     ...onboarding.hi,
     ...sadhana.hi,
     ...meditation.hi,
+    ...guru.hi,
     ...pranayama.hi,
     ...community.hi,
     ...wallpapers.hi,

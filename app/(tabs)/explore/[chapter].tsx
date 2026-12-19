@@ -6,6 +6,7 @@ import { Text } from "@/components/Text";
 import { Button } from "@/components/Button";
 import { Icon } from "@/components/Icon";
 import { ChapterListenPlayer } from "@/components/ChapterListenPlayer";
+import { ChapterTranslationAudio } from "@/components/ChapterTranslationAudio";
 import { Sheet } from "@/components/Sheet";
 import {
   Card,
@@ -179,6 +180,10 @@ export default function ChapterScreen() {
           <ChapterListenPlayer chapter={chapterNum} verseNumbers={slokas.map((s) => s.verse_number)} />
         </View>
       ) : null}
+
+      <View style={{ marginTop: 20 }}>
+        <ChapterTranslationAudio chapter={chapterNum} />
+      </View>
 
       <SectionHeading
         title={tr("Verses", "श्लोक")}

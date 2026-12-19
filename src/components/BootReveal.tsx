@@ -10,8 +10,14 @@ import {
 import { LinearGradient } from "expo-linear-gradient";
 import * as SplashScreen from "expo-splash-screen";
 import { BrandMark } from "@/components/BrandMark";
-import { BRAND_CREDIT, BRAND_NAME } from "@/components/BrandWordmark";
+import {
+  BRAND_CREDIT,
+  BRAND_INVOCATION,
+  BRAND_INVOCATION_GLOSS,
+  BRAND_NAME,
+} from "@/components/BrandWordmark";
 import { Text } from "@/components/Text";
+import { useTr } from "@/hooks/useYou";
 import { bootRevealPool } from "@/theme/assets";
 import { spacing } from "@/theme/tokens";
 
@@ -48,6 +54,8 @@ type Props = {
  * never flashes two different artworks. Tap to skip after the min hold.
  */
 export function BootReveal({ active, onFinished }: Props) {
+  const tr = useTr();
+  const gloss = tr(BRAND_INVOCATION_GLOSS.en, BRAND_INVOCATION_GLOSS.hi);
   const source = useMemo(
     () => bootRevealPool[Math.floor(Math.random() * bootRevealPool.length)]!,
     []
@@ -166,7 +174,7 @@ export function BootReveal({ active, onFinished }: Props) {
             pointerEvents="none"
             accessible
             accessibilityRole="header"
-            accessibilityLabel={`${BRAND_NAME} ${BRAND_CREDIT}`}
+            accessibilityLabel={`${BRAND_NAME} ${BRAND_CREDIT}. ${BRAND_INVOCATION} ${gloss}`}
           >
             <BrandMark size={44} />
             <Text variant="display" color="#F4F0E6" style={styles.brandName}>
@@ -175,6 +183,8 @@ export function BootReveal({ active, onFinished }: Props) {
             <Text variant="eyebrow" color="rgba(244,240,230,0.72)" style={styles.brandCredit}>
               {BRAND_CREDIT}
             </Text>
+            <Text style={styles.brandInvocation}>{BRAND_INVOCATION}</Text>
+            <Text style={styles.brandGloss}>{gloss}</Text>
           </View>
         </ImageBackground>
       </Pressable>
@@ -194,19 +204,38 @@ const styles = StyleSheet.create({
     justifyContent: "flex-end",
     paddingBottom: 64,
     paddingHorizontal: spacing.lg,
-    gap: spacing.sm,
   },
   brandName: {
+    marginTop: 10,
     fontSize: 32,
     lineHeight: 38,
     letterSpacing: -0.4,
     textAlign: "center",
   },
   brandCredit: {
+    marginTop: 6,
     fontFamily: "Sora_600SemiBold",
     fontSize: 13,
     lineHeight: 18,
     color: "rgba(244, 240, 230, 0.78)",
+    textAlign: "center",
+  },
+  /** 20 above, so the invocation reads as its own line and not as a tagline
+   *  for the studio credit. No letterSpacing: see BRAND_INVOCATION. */
+  brandInvocation: {
+    marginTop: 20,
+    fontFamily: "NotoSerifDevanagari_500Medium",
+    fontSize: 19,
+    lineHeight: 32,
+    color: "#E2C45A",
+    textAlign: "center",
+  },
+  brandGloss: {
+    marginTop: 2,
+    fontFamily: "Sora_400Regular",
+    fontSize: 12,
+    lineHeight: 18,
+    color: "rgba(244, 240, 230, 0.62)",
     textAlign: "center",
   },
 });

@@ -2,6 +2,7 @@ import { useEffect } from "react";
 import { useRootNavigationState, useRouter, useSegments } from "expo-router";
 import { useOnboarding } from "@/context/OnboardingContext";
 import { useOnboardingDone } from "@/hooks/useOnboardingDone";
+import { shouldSendToOnboarding } from "@/hooks/onboardingRoute";
 
 /**
  * After the root navigator mounts, keep guests and first-time users on
@@ -21,7 +22,6 @@ export function useOnboardingRouting() {
   const navigationReady = Boolean(rootState?.key);
   const root = segments[0] as string | undefined;
   const onOnboarding = root === "onboarding";
-  const onAuthCallback = root === "auth";
 
   // Heal a missing local flag after account restore / interrupted finish().
   useEffect(() => {
@@ -34,7 +34,7 @@ export function useOnboardingRouting() {
   useEffect(() => {
     if (!ready || authLoading || !navigationReady) return;
 
-    if (!done && !onOnboarding && !onAuthCallback) {
+    if (shouldSendToOnboarding(done, root)) {
       router.replace("/onboarding");
       return;
     }
@@ -48,7 +48,7 @@ export function useOnboardingRouting() {
     done,
     navigationReady,
     onOnboarding,
-    onAuthCallback,
+    root,
     router,
   ]);
 }

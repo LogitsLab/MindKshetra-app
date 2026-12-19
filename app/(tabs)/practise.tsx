@@ -5,6 +5,7 @@ import { TabPage } from "@/components/Page";
 import { Text } from "@/components/Text";
 import { Button } from "@/components/Button";
 import { Group, PaintingCard, Row, SectionHeading, Tile, TileGrid } from "@/components/ui";
+import { PracticeSwitch } from "@/components/PracticeSwitch";
 import { useTheme } from "@/context/ThemeContext";
 import { useMeditationProgress } from "@/hooks/useMeditationProgress";
 import { useJourneyRuns } from "@/hooks/useJourneyRun";
@@ -33,6 +34,8 @@ export default function PracticeTab() {
 
   return (
     <TabPage testID="screen-practise" title={tr("Practice", "अभ्यास")} subtitle={tr("Sit, breathe, chant, rest", "बैठें, साँस लें, जप करें, विश्राम करें")}>
+      <PracticeSwitch />
+
       {session ? (
         <PaintingCard
           image={images.pathMeditation}
@@ -68,8 +71,21 @@ export default function PracticeTab() {
         </PaintingCard>
       ) : null}
 
-      <SectionHeading title={tr("Tools", "साधन")} />
-      <TileGrid>
+      {/* Learning to sit is a library of long talks, not a view of today's
+          practice, so it is a screen you go to. It used to sit at the foot of
+          the 45-day Course screen, where nobody would find it. */}
+      <Group style={{ marginTop: 16 }}>
+        <Row
+          icon="lotus"
+          title={tr("Learn meditation from Guruji Om Swami", "गुरुजी ओम स्वामी से ध्यान सीखें")}
+          subtitle={tr("Eleven talks, in order", "ग्यारह वार्ताएँ, क्रम में")}
+          testID="practice-learn"
+          onPress={() => router.push("/meditation/learn")}
+        />
+      </Group>
+
+      <SectionHeading title={tr("Other ways", "अन्य तरीके")} />
+      <TileGrid columns={3}>
         <Tile
           icon="timer"
           title={tr("Silent sit", "मौन बैठक")}
@@ -83,13 +99,6 @@ export default function PracticeTab() {
           subtitle={tr("Box, calm or even", "बॉक्स, शांत या सम")}
           testID="practice-breathe"
           onPress={() => router.push("/pranayama")}
-        />
-        <Tile
-          icon="mala"
-          title={tr("Japa", "जप")}
-          subtitle={tr("Count a mala", "माला गिनें")}
-          testID="practice-japa"
-          onPress={() => router.push("/japa")}
         />
         <Tile
           icon="sleep"

@@ -21,6 +21,7 @@ import { MadhavProvider } from "@/context/MadhavContext";
 import { FluteProvider } from "@/context/FluteContext";
 import { warmAudioManifest } from "@/audio/manifest";
 import { BootReveal, BootRevealContext, useBootRevealing } from "@/components/BootReveal";
+import { useWalkthroughDone } from "@/hooks/useWalkthroughDone";
 import { AskMadhavBadge } from "@/components/AskMadhavBadge";
 import { badgeAllowed } from "@/components/askMadhav";
 import { OnboardingGate } from "@/components/OnboardingGate";
@@ -43,6 +44,7 @@ function RootNavigator() {
   const segments = useSegments();
   const onOnboarding = segments[0] === "onboarding";
   const booting = useBootRevealing();
+  const { show: walkthrough } = useWalkthroughDone();
 
   useOnboardingRouting();
   useDailyVisit();
@@ -90,7 +92,7 @@ function RootNavigator() {
         <Stack.Screen name="search" options={{ animation: "fade" }} />
         <Stack.Screen name="sign-in" options={{ animation: "slide_from_bottom" }} />
       </Stack>
-      {badgeAllowed({ onOnboarding, booting }) ? <AskMadhavBadge /> : null}
+      {badgeAllowed({ onOnboarding, booting, walkthrough }) ? <AskMadhavBadge /> : null}
     </>
   );
 }

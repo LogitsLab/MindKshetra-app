@@ -238,7 +238,16 @@ export default function TodayScreen() {
           <Painting source={painting} focus={[0.6, 0.62]} />
           <LinearGradient
             pointerEvents="none"
-            colors={mediaOverlay.heroVeil}
+            /* The last stop lands on the page ground rather than a fixed
+               0.78 dark, so the painting carries into the screen instead of
+               stopping on a hard line. It takes the theme's void, because the
+               ground flips with the theme while the painting never does. */
+            colors={[
+              mediaOverlay.heroVeil[0],
+              mediaOverlay.heroVeil[1],
+              mediaOverlay.heroVeil[2],
+              colors.void,
+            ]}
             locations={[0, 0.34, 0.62, 1]}
             style={StyleSheet.absoluteFill}
           />
