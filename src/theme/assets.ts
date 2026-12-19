@@ -10,6 +10,9 @@ import type { ImageSourcePropType } from "react-native";
  */
 export const images = {
   brandMark: require("../../assets/brand/mark.png"),
+  /** Om Swami: the story slides, and the 42x42 header crop of the same painting. */
+  guruPainting: require("../../assets/guru/om-swami.jpg"),
+  guruAvatar: require("../../assets/guru/om-swami-avatar.jpg"),
   hero: require("../../assets/backgrounds/hero.jpg"),
   /** Onboarding poster — glade flute scene. */
   onboarding: require("../../assets/backgrounds/krishna-glade.jpg"),

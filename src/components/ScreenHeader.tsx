@@ -8,7 +8,7 @@ import { useLanguage } from "@/context/LanguageContext";
 import { useTheme } from "@/context/ThemeContext";
 import { Icon } from "@/components/Icon";
 import { Avatar } from "@/components/ui";
-import { FluteSwitch } from "@/components/FluteSwitch";
+import { GuruButton } from "@/components/GuruButton";
 import { useYou } from "@/hooks/useYou";
 import { spacing } from "@/theme/tokens";
 
@@ -52,14 +52,16 @@ export function BackButton({ fallback = "/(tabs)/home" }: { fallback?: string })
 }
 
 /**
- * Top right of every tab root: the background flute's switch, then You
+ * Top right of every tab root: Om Swami, then You
  * (design: Sound › A, App).
  */
 export function YouActions({ initial, onMedia = false }: { initial: string; onMedia?: boolean }) {
   const router = useRouter();
   return (
     <View style={styles.you}>
-      <FluteSwitch onMedia={onMedia} />
+      {/* The flute lived here. It keeps its full control in Settings >
+          Personalize (FluteSettings); this row has no room to add one. */}
+      <GuruButton onMedia={onMedia} />
       <Avatar testID="you-avatar" initial={initial} onMedia={onMedia} onPress={() => router.push("/profile")} />
     </View>
   );

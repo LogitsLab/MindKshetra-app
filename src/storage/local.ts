@@ -28,6 +28,7 @@ const KEYS = {
   pushToken: "mindkshetra-push-token",
   notifPrompt: "mindkshetra-notif-prompt",
   milestonesSeen: "mindkshetra-milestones-seen",
+  guruSeen: "mindkshetra-guru-seen",
   pendingProgress: "mindkshetra-pending-progress",
   personalization: "mindkshetra-personalization-draft",
   meditationQueue: "mindkshetra-meditation-queue",
@@ -858,4 +859,28 @@ export { usageCountsAllowed };
 export async function setUsageCounts(on: boolean): Promise<void> {
   setUsageCountsFlag(on);
   await AsyncStorage.setItem(KEYS.usageCounts, on ? "1" : "0");
+}
+
+/**
+ * The dot on the Om Swami button is shown until the slides have been watched
+ * through to the end. Deliberately one-shot: a badge that comes back would be
+ * nagging, and this is a dedication, not a feature to drive.
+ *
+ * A storage failure counts as seen. A dot that can never be cleared is worse
+ * than no dot at all.
+ */
+export async function getGuruSeen(): Promise<boolean> {
+  try {
+    return (await AsyncStorage.getItem(KEYS.guruSeen)) === "1";
+  } catch {
+    return true;
+  }
+}
+
+export async function setGuruSeen(): Promise<void> {
+  try {
+    await AsyncStorage.setItem(KEYS.guruSeen, "1");
+  } catch {
+    /* nothing to do: the dot simply stays until storage works */
+  }
 }
