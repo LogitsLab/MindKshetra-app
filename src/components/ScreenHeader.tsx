@@ -8,6 +8,7 @@ import { useLanguage } from "@/context/LanguageContext";
 import { useTheme } from "@/context/ThemeContext";
 import { Icon } from "@/components/Icon";
 import { Avatar } from "@/components/ui";
+import { FluteSwitch } from "@/components/FluteSwitch";
 import { GuruButton } from "@/components/GuruButton";
 import { useYou } from "@/hooks/useYou";
 import { spacing } from "@/theme/tokens";
@@ -59,8 +60,10 @@ export function YouActions({ initial, onMedia = false }: { initial: string; onMe
   const router = useRouter();
   return (
     <View style={styles.you}>
-      {/* The flute lived here. It keeps its full control in Settings >
-          Personalize (FluteSettings); this row has no room to add one. */}
+      {/* Three controls: the flute keeps its switch, Om Swami sits beside
+          it, and You stays last. A phone has the width for all three -- the
+          row is 42px each with 8px between: 142px against a 390pt screen. */}
+      <FluteSwitch onMedia={onMedia} />
       <GuruButton onMedia={onMedia} />
       <Avatar testID="you-avatar" initial={initial} onMedia={onMedia} onPress={() => router.push("/profile")} />
     </View>
