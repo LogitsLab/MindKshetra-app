@@ -110,39 +110,28 @@ export function GuruStory({ visible, onClose }: { visible: boolean; onClose: () 
           accessibilityLabel={last ? t("guruClose") : t("guruNext")}
         />
 
-        <View style={[styles.pips, { top: insets.top + spacing.sm }]} pointerEvents="none">
-          {GURU_SLIDES.map((s, n) => (
-            <View
-              key={s.id}
-              style={[styles.pip, { backgroundColor: n <= i ? ON_MEDIA_BRASS : ON_MEDIA_PIP }]}
-            />
-          ))}
-        </View>
 
-        <Pressable
-          testID="guru-close"
-          onPress={onClose}
-          hitSlop={10}
-          accessibilityRole="button"
-          accessibilityLabel={t("guruClose")}
-          style={[styles.close, { top: insets.top + spacing.lg }]}
-        >
-          <Text style={styles.closeGlyph} color={ON_MEDIA_SOFT}>
-            ×
-          </Text>
-        </Pressable>
 
         {/* A long Hindi slide at Large text can outrun a short screen, and
             Android is not locked to portrait, so the copy scrolls. */}
+        {/* box-none: the scroll view itself takes no touches, so a tap on
+            empty screen reaches the zones beneath. Its content still pans,
+            and a tap on the copy advances via the Pressable below. */}
         <ScrollView
-          style={styles.scroll}
+          style={[styles.scroll, { marginTop: insets.top + 64 }]}
           contentContainerStyle={[
             styles.scrollBody,
-            { paddingTop: insets.top + 72, paddingBottom: insets.bottom + spacing.xl },
+            { paddingBottom: insets.bottom + spacing.xl },
           ]}
           showsVerticalScrollIndicator={false}
+          pointerEvents="box-none"
         >
-          <View style={styles.body}>
+          <Pressable
+            style={styles.body}
+            onPress={() => (last ? onClose() : go(i + 1))}
+            accessibilityRole="button"
+            accessibilityLabel={last ? t("guruClose") : t("guruNext")}
+          >
             {slide.mantra ? (
               <>
                 <Text
@@ -193,8 +182,29 @@ export function GuruStory({ visible, onClose }: { visible: boolean; onClose: () 
                 </Text>
               </>
             ) : null}
-          </View>
+          </Pressable>
         </ScrollView>
+
+        <View style={[styles.pips, { top: insets.top + spacing.sm }]} pointerEvents="none">
+          {GURU_SLIDES.map((s, n) => (
+            <View
+              key={s.id}
+              style={[styles.pip, { backgroundColor: n <= i ? ON_MEDIA_BRASS : ON_MEDIA_PIP }]}
+            />
+          ))}
+        </View>
+        <Pressable
+          testID="guru-close"
+          onPress={onClose}
+          hitSlop={10}
+          accessibilityRole="button"
+          accessibilityLabel={t("guruClose")}
+          style={[styles.close, { top: insets.top + spacing.lg }]}
+        >
+          <Text style={styles.closeGlyph} color={ON_MEDIA_SOFT}>
+            ×
+          </Text>
+        </Pressable>
       </ImageBackground>
     </Modal>
   );
