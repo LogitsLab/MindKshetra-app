@@ -1,5 +1,6 @@
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useCallback, useState } from "react";
 import { Image, Pressable, StyleSheet, View } from "react-native";
+import { useFocusEffect } from "expo-router";
 import { useLanguage } from "@/context/LanguageContext";
 import { useTheme } from "@/context/ThemeContext";
 import { getGuruSeen } from "@/storage/local";
@@ -29,19 +30,26 @@ export function GuruButton({ onMedia = false }: { onMedia?: boolean }) {
   const [open, setOpen] = useState(false);
   const [unseen, setUnseen] = useState(false);
 
-  useEffect(() => {
-    let alive = true;
-    void getGuruSeen().then((seen) => {
-      if (alive) setUnseen(!seen);
-    });
-    return () => {
-      alive = false;
-    };
-  }, []);
+  // Re-read on focus, not just on mount. One of these is mounted on every tab
+  // root, so a story finished on Today has to clear the dot on Gita and
+  // Practice too — screens that were already mounted when it was watched.
+  useFocusEffect(
+    useCallback(() => {
+      let alive = true;
+      void getGuruSeen().then((seen) => {
+        if (alive) setUnseen(!seen);
+      });
+      return () => {
+        alive = false;
+      };
+    }, [])
+  );
 
+  // Only a story watched to the end clears the dot. Leaving early writes
+  // nothing, so the invitation still stands and the dot has to come back.
   const close = useCallback(() => {
     setOpen(false);
-    setUnseen(false);
+    void getGuruSeen().then((seen) => setUnseen(!seen));
   }, []);
 
   return (
@@ -50,7 +58,11 @@ export function GuruButton({ onMedia = false }: { onMedia?: boolean }) {
         testID="guru-button"
         onPress={() => setOpen(true)}
         accessibilityRole="button"
-        accessibilityLabel={t("guruButtonLabel")}
+        // The dot is decorative, so the unseen state has to live in the label
+        // or a screen reader never learns the story is new.
+        accessibilityLabel={
+          unseen ? `${t("guruButtonLabel")} (${t("guruUnseen")})` : t("guruButtonLabel")
+        }
         hitSlop={8}
         style={({ pressed }) => [
           styles.btn,
