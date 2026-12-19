@@ -31,6 +31,13 @@ export const images = {
   madhavPortrait: require("../../assets/brand/madhav.jpg"),
   /** Om Swami at the havan — the guru page hero. 3:2; @3x pending a larger original. */
   guruPortrait: require("../../assets/brand/guru.png"),
+  /**
+   * The same painting at the resolution a full-screen story slide needs:
+   * guru.png/@2x top out at 700x466, and a 390pt slide at @3x wants ~1170.
+   * guruAvatar is the 42x42 header crop, derived from guru-1024.
+   */
+  guruSlides: require("../../assets/brand/guru-1024.jpg"),
+  guruAvatar: require("../../assets/brand/guru-avatar-256.jpg"),
   arjunPortrait: require("../../assets/brand/arjun.jpg"),
   madhavMark: require("../../assets/paths/path-madhav-mark.jpg"),
 };
